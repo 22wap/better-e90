@@ -46,7 +46,8 @@ export type CarRig = {
   glows: Glow[]
   /** Where the two beams leave from, in the space of `body`. */
   headlamps: Record<Side, Vector3>
-  plate: Object3D | null
+  /** What its plates say. */
+  writePlate(text: string): void
   /** The roundel at the back, in the space of `body`: the starting animation leaves from it. */
   badge: Badge
   dispose(): void

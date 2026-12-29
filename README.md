@@ -78,3 +78,5 @@ L'écran ne connaît que le protocole : il ne sait pas que la voiture est simul�
 Carte, lieux et routes : © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), tuiles [Protomaps](https://protomaps.com). Adresses : [Base Adresse Nationale](https://adresse.data.gouv.fr) (Licence Ouverte 2.0). Itinéraires : [Valhalla](https://github.com/valhalla/valhalla). Zones de danger : ministère de l'Intérieur (Licence Ouverte 2.0) ou Lufop (ODbL). Dictée à bord : [TinyASR](https://github.com/dkaraush/tinyasr) et son modèle (Apache 2.0), appris surtout sur [YODAS](https://huggingface.co/datasets/espnet/yodas3) (CC BY 3.0), avec [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
 
 Projet personnel, sans aucun lien avec BMW, Apple, Google ni Spotify, dont les noms et logos appartiennent à leurs propriétaires.
+
+Le code est sous [licence MIT](LICENSE). Les données, polices et modèles gardent la leur.

@@ -32,6 +32,7 @@ onMounted(() => {
   const view = open()
   scene = view
   view.paint(preferences.carColour)
+  view.writePlate(preferences.plate)
   let started = false
   onLayout(layout => {
     if (started) view.place(layout)
@@ -45,6 +46,7 @@ onMounted(() => {
   // Out of sight, nobody listens: the signals of the car then cost nothing here.
   watch(() => (placed.value && !covered.value ? state.value : null), next => next && view.set(next))
   watch(() => preferences.carColour, view.paint)
+  watch(() => preferences.plate, view.writePlate)
   watch(covered, view.rest, { immediate: true })
   watch(mode, view.recentre)
 })

@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { ArrowLeft, KeyRound, ListMusic } from 'lucide-vue-next'
+import { KeyRound, ListMusic } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useSpotifySession, type SpotifyProblem } from '../../../spotify/session'
-import BaseButton from '../../../ui/BaseButton.vue'
-import ScreenKeyboard from '../../../ui/ScreenKeyboard.vue'
 import ActionRow from '../controls/ActionRow.vue'
 import SettingGroup from '../controls/SettingGroup.vue'
+import TypingPage from '../controls/TypingPage.vue'
 
 /** How Spotify writes them. */
 const CLIENT_ID = /^[0-9a-f]{32}$/i
@@ -62,61 +61,13 @@ function submit() {
     <p v-else-if="!connected" class="note">Facultatif : la suite et les playlists. Adresse de retour à déclarer : {{ returnAddress }}</p>
     <p v-else class="note">La suite et les playlists sont dans Musique quand Spotify joue.</p>
   </SettingGroup>
-  <Teleport v-if="typing" to=".settings">
-    <div class="typing">
-      <header>
-        <BaseButton :icon="ArrowLeft" label="Retour" icon-only quiet @click="typing = false" />
-        <h2>Identifiant client Spotify</h2>
-        <p class="answer" :class="{ wrong }">{{ wrong ? '32 signes attendus, chiffres et lettres de a à f' : `${typed.trim().length} sur 32` }}</p>
-      </header>
-      <input v-model="typed" type="text" inputmode="none" autocomplete="off" spellcheck="false" aria-label="Identifiant client" />
-      <ScreenKeyboard v-model="typed" class="keyboard" submit-label="Enregistrer" @submit="submit" />
-    </div>
-  </Teleport>
+  <TypingPage
+    v-if="typing"
+    v-model="typed"
+    title="Identifiant client Spotify"
+    :hint="wrong ? '32 signes attendus, chiffres et lettres de a à f' : `${typed.trim().length} sur 32`"
+    :wrong="wrong"
+    @submit="submit"
+    @cancel="typing = false"
+  />
 </template>
-
-<style scoped>
-.typing {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--space-3) 0;
-  background: var(--background);
-}
-.typing > * {
-  width: 1120px;
-}
-header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-h2 {
-  font-size: var(--type-value);
-  font-weight: 500;
-}
-.answer {
-  flex: 1;
-  color: var(--text-dim);
-  text-align: right;
-}
-.wrong {
-  color: var(--red);
-}
-input {
-  height: 80px;
-  margin-top: var(--space-2);
-  padding: 0 var(--space-3);
-  border: 0;
-  outline: none;
-  border-radius: var(--radius);
-  background: var(--button);
-  color: inherit;
-  font: 500 var(--type-value) / 1.2 Barlow, sans-serif;
-}
-.keyboard {
-  margin-top: auto;
-}
-</style>

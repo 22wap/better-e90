@@ -8,12 +8,14 @@
  * - wheels: centre of the hub; everything in the node turns (leave the brake caliper out)
  * - mirrors: folding axis; wipers: arm spindle, modelled at rest; windows: anywhere, they slide down by their own height
  * - lamps: any mesh or group, its materials light up; they must not be shared with parts that stay dark
+ * - plate: every mesh in it is covered with the plate of the driver, its texture coordinates filling it from 0 to 1
  * - badge_rear: the round badge of the boot, the starting animation leaves from its middle
  * Two materials are looked up by name too: `paint` and `interior`.
  */
 import { Box3, Color, Group, Mesh, MeshStandardMaterial, Quaternion, Texture, Vector3, type Object3D } from 'three'
 import type { Corner, Lamp } from '../state'
 import { hinged, travel, X, Y, type CarRig, type Glow, type Mover, type Side, type Wheel } from './rig'
+import { createPlate } from './plate'
 import { createWheelBlur, createWheelBlurMaterial } from './wheel-blur'
 
 const MODEL = '/models/e90.glb'
@@ -87,6 +89,11 @@ export function createModelRig(scene: Object3D): CarRig {
   const perCorner = <T>(build: (corner: Corner, name: string) => T) =>
     Object.fromEntries(Object.entries(names.corner).map(([corner, name]) => [corner, build(corner as Corner, name)])) as Record<Corner, T>
   const isRight = (name: string) => name.endsWith('right')
+
+  const plate = createPlate()
+  find(names.plate)?.traverse(node => {
+    if (node instanceof Mesh) node.material = plate.material
+  })
 
   const doors = perCorner((_, name) => find(names.door + name))
   const ride = (door: Object3D | null, node: Object3D | null) => {
@@ -193,7 +200,7 @@ export function createModelRig(scene: Object3D): CarRig {
     interior,
     glows,
     headlamps: { left: headlamp(0.6), right: headlamp(-0.6) },
-    plate: find(names.plate),
+    writePlate: plate.write,
     badge: {
       position: badgeBox?.getCenter(new Vector3()) ?? new Vector3(0, 0.945, -2.2),
       facing: new Vector3(0, 0, -1),
@@ -201,6 +208,7 @@ export function createModelRig(scene: Object3D): CarRig {
     },
     dispose() {
       wheelBlur.dispose()
+      plate.dispose()
       root.traverse(node => {
         if (!(node instanceof Mesh)) return
         node.geometry.dispose()

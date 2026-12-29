@@ -41,6 +41,8 @@ export type Preferences = {
   startPlaces: StartPlace[]
   /** Body colour of the 3D car, as a CSS colour. */
   carColour: string
+  /** Registration plate of the 3D car, empty for a blank one. */
+  plate: string
   notifyOpenings: boolean
   notifyAlerts: boolean
   buttons: Record<ButtonName, ButtonAction>
@@ -65,6 +67,7 @@ export const defaultPreferences = (): Preferences => ({
   recentPlaces: [],
   startPlaces: [],
   carColour: '#2b2e33',
+  plate: '',
   notifyOpenings: true,
   notifyAlerts: true,
   buttons: {

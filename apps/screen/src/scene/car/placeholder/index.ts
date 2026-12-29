@@ -1,6 +1,7 @@
-import { Group, Mesh, Vector3, type Object3D } from 'three'
+import { Group, Mesh, PlaneGeometry, Vector3, type Object3D } from 'three'
 import { pause } from '../../pause'
 import type { Corner } from '../../state'
+import { createPlate } from '../plate'
 import { hinged, travel, X, Y, Z, type CarRig, type Glow, type Mover } from '../rig'
 import { buildCabin } from './cabin'
 import { buildDoors, GLASS_TRAVEL } from './doors'
@@ -8,7 +9,6 @@ import { buildFront } from './front'
 import { createKit, paired } from './kit'
 import { buildBonnet, buildBoot, buildCompartments } from './lids'
 import { createMaterials, type Materials } from './materials'
-import { createPlate } from './plate'
 import { buildRear } from './rear'
 import { axle, canopy, sAtZ, skin } from './shape'
 import { buildShell } from './shell'
@@ -16,6 +16,8 @@ import { block, rod } from './solids'
 import { mirrored, normalAt } from './surface'
 import { buildWheels } from './wheels'
 
+/** Metres. */
+const PLATE = { width: 0.52, height: 0.11 }
 const FORWARD = new Vector3(0, 0, 1)
 const BACKWARD = new Vector3(0, 0, -1)
 
@@ -61,10 +63,11 @@ export async function createPlaceholder(): Promise<CarRig> {
   const boot = buildBoot(materials)
   body.add(bonnet, boot.group)
 
-  const plates = createPlate('EM-318-DA')
-  const frontPlate = plates.build()
+  const plate = createPlate()
+  const plateShape = new PlaneGeometry(PLATE.width, PLATE.height)
+  const frontPlate = new Mesh(plateShape, plate.material)
   frontPlate.position.copy(skin(0, 0.475, new Vector3())).z += 0.008
-  const rearPlate = plates.build()
+  const rearPlate = new Mesh(plateShape, plate.material)
   rearPlate.position.copy(boot.plate.position)
   rearPlate.rotation.set(-boot.plate.tilt, Math.PI, 0, 'YXZ')
   body.add(frontPlate)
@@ -126,14 +129,14 @@ export async function createPlaceholder(): Promise<CarRig> {
       { lamp: 'indicatorRight', position: across(rear.blinkerAt), direction: BACKWARD },
     ],
     headlamps: { left: front.headlamp, right: across(front.headlamp) },
-    plate: rearPlate,
+    writePlate: plate.write,
     badge: boot.badge,
     dispose() {
       root.traverse(node => {
         if (node instanceof Mesh) node.geometry.dispose()
       })
       materials.dispose()
-      plates.dispose()
+      plate.dispose()
     },
   }
 }

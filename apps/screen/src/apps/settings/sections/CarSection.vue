@@ -8,6 +8,7 @@ import SettingGroup from '../controls/SettingGroup.vue'
 import SliderField from '../controls/SliderField.vue'
 import ToggleRow from '../controls/ToggleRow.vue'
 import TwoColumns from '../controls/TwoColumns.vue'
+import PlateSetting from './PlateSetting.vue'
 
 const preferences = usePreferences()
 
@@ -89,6 +90,7 @@ const tracks = computed(() => {
       </SettingGroup>
     </template>
     <template #right>
+      <PlateSetting />
       <SettingGroup title="Notifications">
         <ToggleRow
           label="Ouvrants"

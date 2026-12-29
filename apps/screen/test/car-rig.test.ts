@@ -43,7 +43,7 @@ function fakeCar() {
     interior: [new MeshStandardMaterial({ emissiveIntensity: 0 })],
     glows: [],
     headlamps: { left: new Vector3(), right: new Vector3() },
-    plate: null,
+    writePlate() {},
     badge: { position: new Vector3(), facing: new Vector3(0, 0, -1), radius: 0.04 },
     dispose() {},
   }

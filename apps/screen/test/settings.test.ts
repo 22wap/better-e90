@@ -2,6 +2,7 @@ import { signalKeys } from '@e90/protocol'
 import { describe, expect, test } from 'bun:test'
 import { judgeRoundTrip, judgeSignals, runTest, type TestLine } from '../src/apps/settings/box-test'
 import { paints, toHex, toHsl } from '../src/apps/settings/colour'
+import { tidyPlate } from '../src/apps/settings/plate'
 import { sortMissing } from '../src/car'
 import { defaultPreferences, readPreferences } from '../src/preferences/preferences'
 
@@ -76,4 +77,12 @@ test('mixing a colour by hand starts from the one on the car', () => {
     const back = channels(toHex(toHsl(colour)))
     channels(colour).forEach((channel, index) => expect(Math.abs(channel - back[index]!)).toBeLessThanOrEqual(3))
   }
+})
+
+test('a plate is written as on the car, however it was typed', () => {
+  expect(tidyPlate('ab123cd')).toBe('AB-123-CD')
+  expect(tidyPlate(' ab-123 cd ')).toBe('AB-123-CD')
+  expect(tidyPlate('1234 abc 75')).toBe('1234 ABC 75')
+  expect(tidyPlate('m-xy 1234')).toBe('M XY 1234')
+  expect(tidyPlate(' - ')).toBe('')
 })

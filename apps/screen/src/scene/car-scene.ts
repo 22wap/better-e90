@@ -46,6 +46,7 @@ export function createCarScene(canvas: HTMLCanvasElement) {
   let layout: Readonly<Layout>
   let state: SceneState
   let colour = ''
+  let plate = ''
   let resting = false
   let ready = false
   let visible = false
@@ -164,6 +165,7 @@ export function createCarScene(canvas: HTMLCanvasElement) {
       await drawn()
       if (leaving.signal.aborted) return car.dispose()
       car.paint(colour)
+      car.writePlate(plate)
       ready = true
       hide()
       look()
@@ -185,6 +187,12 @@ export function createCarScene(canvas: HTMLCanvasElement) {
       colour = next
       if (!ready) return
       car.paint(colour)
+      wake()
+    },
+    writePlate(next: string) {
+      plate = next
+      if (!ready) return
+      car.writePlate(plate)
       wake()
     },
     /** Turns around the car, in radians. */
