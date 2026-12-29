@@ -1,9 +1,10 @@
-import { Vector3 } from 'three'
+import { CircleGeometry, Matrix4, Mesh, Vector3 } from 'three'
+import type { Badge } from '../rig'
 import type { Kit } from './kit'
 import type { Materials } from './materials'
 import { bumperTop, cut, HEADLAMP_BACK, sAtX, sAtZ, SILL, skin, wallTop, ARCH, axle } from './shape'
 import { ring, turned } from './solids'
-import { band, fan, lerp, lifted, middle, rounded, sheet, shrunk, skinned, steps, wall, type P2 } from './surface'
+import { band, fan, lerp, lifted, middle, rounded, sheet, shrunk, steps, wall, type P2 } from './surface'
 
 type Pair = Pick<Kit, 'paint' | 'part' | 'inside' | 'glass' | 'lamp'>
 
@@ -219,57 +220,17 @@ export function buildFront(kit: Kit, pair: Pair, materials: Materials) {
   }
 }
 
-/** Roundel: black ring, blue and white quarters. */
-export function badge(kit: Kit, at: Vector3, facing: Vector3, radius: number) {
-  kit.part(
-    'chrome',
-    turned(
-      [
-        [radius, 0],
-        [radius, 0.003],
-        [radius * 0.93, 0.004],
-      ],
-      at,
-      facing,
-      24,
-    ),
-  )
-  kit.part(
-    'gloss',
-    turned(
-      [
-        [radius * 0.94, 0.0035],
-        [radius * 0.62, 0.0045],
-      ],
-      at,
-      facing,
-      24,
-    ),
-  )
-  kit.part(
-    'white',
-    turned(
-      [
-        [radius * 0.62, 0.0045],
-        [0.0001, 0.005],
-      ],
-      at,
-      facing,
-      24,
-    ),
-  )
+/** Chrome rim and, on top, the roundel itself. */
+export function badge(kit: Kit, materials: Materials, at: Vector3, facing: Vector3, radius: number): { mesh: Mesh; anchor: Badge } {
+  const rim: P2[] = [
+    [radius * 1.06, 0],
+    [radius * 1.05, 0.004],
+    [radius * 0.99, 0.005],
+  ]
+  kit.part('chrome', turned(rim, at, facing, 36))
+  const mesh = new Mesh(new CircleGeometry(radius, 36), materials.badge)
+  mesh.position.copy(at).addScaledVector(facing, 0.005)
   const up = new Vector3(0, 1, 0).addScaledVector(facing, -facing.y).normalize()
-  const across = new Vector3().crossVectors(up, facing)
-  const point = (angle: number, r: number) =>
-    at
-      .clone()
-      .addScaledVector(facing, 0.0062)
-      .addScaledVector(across, Math.cos(angle) * r)
-      .addScaledVector(up, Math.sin(angle) * r)
-  for (const start of [0, Math.PI]) {
-    const arc = steps(start, start + Math.PI / 2, 6)
-    const outer = arc.map(angle => point(angle, radius * 0.6))
-    const inner = arc.map(angle => point(angle, 0.0002))
-    kit.part('blue', skinned([outer, inner]))
-  }
+  mesh.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(new Vector3().crossVectors(up, facing), up, facing))
+  return { mesh, anchor: { position: mesh.position.clone(), facing, radius } }
 }

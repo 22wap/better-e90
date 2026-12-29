@@ -5,19 +5,20 @@ import { carKey, createCar } from '../src/car/car'
 import { useAlerts } from '../src/car/domains/alerts'
 import { useEngine, useStopStart, useTurbo, useWarmUp } from '../src/car/domains/engine'
 import { useFuel } from '../src/car/domains/trip'
-import type { LinkEvents } from '../src/car/link'
+import type { LinkEvents } from '../src/link/link'
 
 function withCar<T>(use: () => T) {
-  let events!: LinkEvents
+  let events!: LinkEvents<SignalPatch>
   const car = createCar({
     open(given) {
       events = given
       return () => {}
     },
     send: async () => ({ ok: false, reason: 'unavailable' }),
+    ping: async () => null,
   })
   const used = createSSRApp({}).provide(carKey, car).runWithContext(use)
-  return { used, give: (values: SignalPatch) => events.signals(values) }
+  return { used, give: (values: SignalPatch) => events.values(values) }
 }
 
 test('boost is relative to the air outside, and unknown without it', () => {

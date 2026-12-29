@@ -1,7 +1,11 @@
 /** Everything a view may use to talk to the car. Views import from here, never from the files inside. */
 export { useCar } from './car'
+export * from './history'
+export * from './reading'
+export * from './reading-catalogue'
 export * from './domains/alerts'
 export * from './domains/body'
+export * from './domains/box'
 export * from './domains/climate'
 export * from './domains/controls'
 export * from './domains/drive'

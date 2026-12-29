@@ -19,11 +19,26 @@ export function writeMotion(uniforms: WorldUniforms, motion: Readonly<Motion>) {
   for (const name of names) uniforms[name].value = motion[name]
 }
 
-/** Everything melts into the page before the edge of the canvas. */
-export const MELT = /* glsl */ `
+/** Top of the readings strip, 106 px above the bottom of the screen, from -1 (bottom) to 1 (top). */
+const STRIP = -1 + (2 * 106) / 720
+
+/**
+ * The room is black: things only exist near the car.
+ * - outside: metres from the car's footprint to a point of the ground
+ * - near: 1 against the car, 0 once `reach` metres away, sideways and along the road
+ * - melt: 0 on the edges of the canvas and on the readings strip, for what comes close to the camera
+ */
+export const DARK = /* glsl */ `
+float outside(vec2 place) {
+  return length(max(abs(place) - vec2(0.8, 2.1), 0.0));
+}
+float near(vec2 place, vec2 reach) {
+  float away = 1.0 - min(1.0, length(max(abs(place) - vec2(0.8, 2.1), 0.0) / reach));
+  return away * away * (3.0 - 2.0 * away);
+}
 float melt(vec2 ndc) {
-  vec2 cube = abs(ndc * ndc * ndc);
-  return 1.0 - smoothstep(0.38, 1.0, pow(cube.x + cube.y, 0.3333));
+  vec2 edge = 1.0 - smoothstep(vec2(0.75, 0.6), vec2(1.0), abs(ndc));
+  return edge.x * edge.y * smoothstep(${STRIP.toFixed(3)}, ${(STRIP + 0.2).toFixed(3)}, ndc.y);
 }
 `
 

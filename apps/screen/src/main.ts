@@ -1,9 +1,20 @@
+import type { CarMessage, DeviceMessage } from '@e90/protocol'
 import { createApp } from 'vue'
 import App from './App.vue'
-import { webSocketLink } from './car/adapters/websocket'
 import { carKey, createCar } from './car/car'
+import { createDevice, deviceKey } from './device/device'
+import { webSocketLink } from './link/websocket'
 import './style.css'
 
-const url = new URLSearchParams(location.search).get('car') ?? `ws://${location.hostname}:4100/car`
+const HEAD_UNIT_WAIT_MS = 1500
 
-createApp(App).provide(carKey, createCar(webSocketLink(url))).mount('#app')
+const parameters = new URLSearchParams(location.search)
+const address = (name: 'car' | 'device') => parameters.get(name) ?? `ws://${location.hostname}:4100/${name}`
+
+const car = createCar(webSocketLink(address('car'), (message: Extract<CarMessage, { type: 'signals' }>) => message.values))
+const device = createDevice(webSocketLink(address('device'), (message: Extract<DeviceMessage, { type: 'state' }>) => message.state))
+
+// Without this the starting animation could flash on a head unit whose display is off.
+await Promise.race([device.ready, new Promise(resolve => setTimeout(resolve, HEAD_UNIT_WAIT_MS))])
+
+createApp(App).provide(carKey, car).provide(deviceKey, device).mount('#app')

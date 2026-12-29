@@ -1,10 +1,10 @@
 import { createQuads } from './instances'
 import { AIR, FALL_CYCLES, SPLASH_CYCLES } from './motion'
 import { createRandom } from './textures'
-import { MELT, RIBBON, type WorldUniforms } from './uniforms'
+import { DARK, RIBBON, type WorldUniforms } from './uniforms'
 
-const DROPS = 1400
-const SPLASHES = 320
+const DROPS = 1100
+const SPLASHES = 220
 
 /** Rain or snow in the box of air around the car. One turns into the other by changing shape: in between, it is sleet. */
 export function createFall(uniforms: WorldUniforms) {
@@ -18,7 +18,7 @@ export function createFall(uniforms: WorldUniforms) {
       uniform float rain, snow, fall, drift, wind, fallSpeed, daylight, power;
       varying vec2 vCorner;
       varying vec4 vColour;
-      ${MELT}
+      ${DARK}
       ${RIBBON}
       void main() {
         float cycles = ${(FALL_CYCLES - 1).toFixed(1)} + floor(fract(seed.w * 97.0) * 3.0);
@@ -33,11 +33,11 @@ export function createFall(uniforms: WorldUniforms) {
         vec3 axis = mix(velocity * 0.02, normalize(velocity) * (flake + wind * 0.009), snow);
         vCorner = position.xy;
         gl_Position = projectionMatrix * viewMatrix * vec4(ribbon(centre, axis, mix(0.0025, flake, snow), position.xy), 1.0);
-        float strength = smoothstep(seed.w, seed.w + 0.08, rain * 1.08) * mix(0.42, 0.85, snow) * mix(0.6, 1.0, daylight);
-        strength *= smoothstep(1.2, 4.0, distance(cameraPosition, centre)) * smoothstep(0.0, 0.05, height) * smoothstep(1.0, 0.8, height);
-        strength *= 1.0 - smoothstep(0.35, 0.5, abs(fract(seed.z - drift / ${AIR.length.toFixed(1)}) - 0.5));
+        float strength = smoothstep(seed.w, seed.w + 0.08, rain * 1.08) * mix(0.42, 0.62, snow) * mix(0.6, 1.0, daylight);
+        strength *= smoothstep(2.5, 6.0, distance(cameraPosition, centre)) * smoothstep(0.0, 0.05, height) * smoothstep(1.0, 0.8, height);
+        strength *= near(centre.xz, vec2(2.6, 4.2));
         strength *= melt(gl_Position.xy / gl_Position.w) * power;
-        vColour = vec4(vec3(0.8, 0.87, 0.95) * strength, strength * mix(0.3, 1.0, snow));
+        vColour = vec4(vec3(0.8, 0.87, 0.95) * strength, strength * 0.6 * snow);
       }
     `,
     /* glsl */ `
@@ -67,20 +67,20 @@ export function createSplashes(uniforms: WorldUniforms) {
       varying vec2 vCorner;
       varying float vAge;
       varying float vStrength;
-      ${MELT}
+      ${DARK}
       void main() {
         float time = splash * ${SPLASH_CYCLES.toFixed(1)} + seed.z;
         vAge = fract(time);
         float life = mod(floor(time), ${SPLASH_CYCLES.toFixed(1)});
         vec2 spot = fract(seed.xy + life * vec2(0.618, 0.755)) - 0.5;
-        spot *= vec2(13.0, 15.0);
+        spot *= vec2(7.0, 11.0);
         float size = 0.02 + 0.07 * vAge;
         vec3 place = vec3(spot.x, 0.004, spot.y - speed * vAge * 0.35) + vec3(position.x, 0.0, position.y) * size;
         vCorner = position.xy;
         gl_Position = projectionMatrix * viewMatrix * vec4(place, 1.0);
-        float outside = smoothstep(0.8, 1.1, max(abs(spot.x) / 0.95, abs(spot.y) / 2.3));
-        vStrength = step(seed.w, rain) * (1.0 - snow) * (1.0 - smoothstep(4.0, 14.0, abs(speed))) * outside;
-        vStrength *= (1.0 - vAge) * mix(0.35, 0.6, daylight) * (1.0 - smoothstep(4.0, 7.5, length(spot))) * melt(gl_Position.xy / gl_Position.w) * power;
+        float clear = smoothstep(0.8, 1.1, max(abs(spot.x) / 0.95, abs(spot.y) / 2.3));
+        vStrength = step(seed.w, rain) * (1.0 - snow) * (1.0 - smoothstep(4.0, 14.0, abs(speed))) * clear;
+        vStrength *= (1.0 - vAge) * mix(0.35, 0.6, daylight) * near(spot, vec2(2.7, 3.4)) * melt(gl_Position.xy / gl_Position.w) * power;
       }
     `,
     /* glsl */ `
@@ -89,7 +89,7 @@ export function createSplashes(uniforms: WorldUniforms) {
       varying float vStrength;
       void main() {
         float ring = 1.0 - smoothstep(0.0, 0.28, abs(length(vCorner) - 0.72));
-        gl_FragColor = vec4(vec3(0.78, 0.85, 0.93), 0.4) * ring * vStrength;
+        gl_FragColor = vec4(vec3(0.78, 0.85, 0.93), 0.0) * ring * vStrength;
       }
     `,
   )

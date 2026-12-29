@@ -109,7 +109,7 @@ export function buildRear(kit: Kit, pair: Pair, materials: Materials) {
   const pipe = new Vector3(0, 0, -1)
   for (const at of [0.5, 0.57]) {
     kit.part(
-      'chrome',
+      'steel',
       turned(
         [
           [0.031, -0.12],
@@ -117,7 +117,7 @@ export function buildRear(kit: Kit, pair: Pair, materials: Materials) {
           [0.027, 0.002],
           [0.026, -0.03],
         ],
-        new Vector3(at, 0.258, -2.175),
+        new Vector3(at, 0.25, -2.23),
         pipe,
         16,
       ),
@@ -129,7 +129,7 @@ export function buildRear(kit: Kit, pair: Pair, materials: Materials) {
           [0.027, -0.03],
           [0.0001, -0.03],
         ],
-        new Vector3(at, 0.258, -2.175),
+        new Vector3(at, 0.25, -2.23),
         pipe,
         16,
       ),

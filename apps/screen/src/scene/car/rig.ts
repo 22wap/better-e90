@@ -18,6 +18,9 @@ export type Wheel = {
 /** Where a lamp dazzles from, in the space of `body`. */
 export type Glow = { lamp: Lamp; position: Vector3; direction: Vector3 }
 
+/** A round badge: centre, direction it looks to, radius. */
+export type Badge = { position: Vector3; facing: Vector3; radius: number }
+
 /**
  * What any model of the car offers to the animator. Metres, y up, front towards +z, left towards +x, ground at y = 0.
  * null: this model has no such part, it simply does not move.
@@ -44,6 +47,8 @@ export type CarRig = {
   /** Where the two beams leave from, in the space of `body`. */
   headlamps: Record<Side, Vector3>
   plate: Object3D | null
+  /** The roundel at the back, in the space of `body`: the starting animation leaves from it. */
+  badge: Badge
   dispose(): void
 }
 

@@ -14,6 +14,7 @@ import {
 } from 'three'
 import type { Lamp } from '../../state'
 import { createWheelBlurMaterial } from '../wheel-blur'
+import { createRoundelTexture } from './roundel-texture'
 
 /**
  * Colour, roughness, metalness, and how much of the sky reaches the part.
@@ -106,12 +107,15 @@ export function createMaterials() {
     )
   }
 
+  const roundel = createRoundelTexture()
   const materials = {
     paint: new MeshStandardMaterial({ color: '#414449', metalness: 0.94, roughness: 0.27 }),
     parts: new MeshStandardMaterial(shared),
     interior: new MeshStandardMaterial({ ...shared, emissive: '#ffe2b8', emissiveMap: glowMap, emissiveIntensity: 0, side: DoubleSide }),
     /** Reflections stay at full strength however clear the glass is; the vertex alpha says how dark it is. */
     glass,
+    /** Glows a little, so that it still reads at night and answers the flat logo of the start. */
+    badge: new MeshStandardMaterial({ map: roundel, emissiveMap: roundel, emissive: '#ffffff', emissiveIntensity: 0.22, roughness: 0.8 }),
     wheelBlur: createWheelBlurMaterial(),
     /** Front rings: same switch as the tail lamps, another colour. */
     ring: lamp({ off: '#c9ced4', on: '#fff3df' }),
@@ -121,7 +125,7 @@ export function createMaterials() {
     ...materials,
     lamps,
     dispose() {
-      for (const item of [map, surfaceMap, glowMap, ...Object.values(materials), ...Object.values(lamps)]) item.dispose()
+      for (const item of [map, surfaceMap, glowMap, roundel, ...Object.values(materials), ...Object.values(lamps)]) item.dispose()
     },
   }
 }

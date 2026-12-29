@@ -11,6 +11,8 @@ export type SceneState = {
   /** 0 closed, 1 fully down. */
   windows: Record<Corner, number>
   mirrorsFolded: boolean
+  /** The drive is over, or has not begun: not just stopped in traffic. */
+  parked: boolean
   lamps: Record<Lamp, boolean>
   /** 0..1 */
   interiorLight: number

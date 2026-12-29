@@ -118,6 +118,7 @@ export function createPlaceholder(): CarRig {
     ],
     headlamps: { left: front.headlamp, right: across(front.headlamp) },
     plate: rearPlate,
+    badge: boot.badge,
     dispose() {
       root.traverse(node => {
         if (node instanceof Mesh) node.geometry.dispose()

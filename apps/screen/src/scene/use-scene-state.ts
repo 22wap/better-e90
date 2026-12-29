@@ -1,5 +1,6 @@
 import { computed } from 'vue'
 import { useSignal } from '../car/car'
+import { useStage } from '../stage/stage'
 import type { SceneState } from './state'
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180
@@ -40,6 +41,8 @@ export function useSceneState() {
     iceRisk: useSignal('environment.iceRisk'),
   }
 
+  const { movement } = useStage()
+
   return computed<SceneState>(() => {
     const lit = (side: 'left' | 'right') => s.indicatorLit.value === true && (s.indicator.value === side || s.indicator.value === 'hazard')
     const open = (value: boolean | null) => (value ? 1 : 0)
@@ -63,6 +66,7 @@ export function useSceneState() {
         rearRight: share(s.windowRearRight.value),
       },
       mirrorsFolded: s.mirrorsFolded.value === true,
+      parked: movement.value === 'parked',
       lamps: {
         parking: s.parking.value === true,
         lowBeam: s.lowBeam.value === true,

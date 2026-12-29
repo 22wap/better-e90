@@ -18,7 +18,7 @@ const shown = computed(() => (value === null ? DASH : value === true ? 'Oui' : v
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  font-size: 23px;
+  font-size: var(--type-body);
   white-space: nowrap;
 }
 .label {

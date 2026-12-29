@@ -36,5 +36,7 @@ export function useClock() {
   return {
     date: computed(() => clock.value?.slice(0, 10) ?? null),
     time: computed(() => clock.value?.slice(11, 16) ?? null),
+    /** The same, to count with. */
+    now: computed(() => (clock.value === null ? null : new Date(clock.value))),
   }
 }

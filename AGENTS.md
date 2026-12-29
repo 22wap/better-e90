@@ -5,7 +5,7 @@
 Trois parties, dans un seul sens de dépendance :
 
 - `packages/protocol` : le contrat. Signaux que la voiture donne, commandes qu'elle accepte, messages. Aucune dépendance.
-- `apps/simulator` : la fausse voiture (serveur Bun) et son panneau de réglage (`web/`). Dépend du protocole seulement.
+- `apps/simulator` : la fausse voiture (`engine/`) et le faux poste Android (`headunit/`), servis par Bun, avec leur panneau de réglage (`web/`). Dépend du protocole seulement.
 - `apps/screen` : l'écran 1920 × 720 (Vue, three.js). Dépend du protocole seulement. Il n'importe jamais rien du simulateur et ignore qu'il existe : le vrai boîtier parlera le même protocole sur `/car`.
 
 Règles :
@@ -15,4 +15,13 @@ Règles :
 - Jamais de commande qui touche aux clés, à l'antidémarrage, au codage ou au flash.
 - Code et commentaires en anglais, textes affichés en français.
 
-Commandes : `bun run dev`, `bun run check`, `bun run test`.
+Commandes : `bun run dev`, `bun run check`, `bun run test`. Une fois par machine : `bun run scripts/fetch-map.ts` (carte d'Île-de-France hors ligne, 121 Mo).
+
+## L'écran (`apps/screen/src`)
+
+- `car/` et `device/` : les composables, seule façon de parler à la voiture (`/car`) et au poste Android (`/device` : position, musique, Bluetooth, Wi-Fi, affichage). `link/` : la liaison.
+- `car/reading.ts` : accès par clé à n'importe quel signal, pour les vues où le conducteur choisit la mesure. Ailleurs, un composable par fonction.
+- `stage/` : décide ce qu'on voit (garé, en route, guidé, application) et fait glisser voiture et carte ensemble. Tout placement vit dans `layouts.ts`.
+- `map/`, `navigation/`, `scene/` : la carte, l'itinéraire, la voiture 3D.
+- `home/` : l'accueil et la barre d'icônes. `apps/` : les applications plein écran. `notifications/`, `preferences/`.
+- L'écran fait toujours 1920 × 720 : aucune mise en page adaptative.

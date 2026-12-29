@@ -6,7 +6,7 @@ export const DASH_PERIOD = 13
 /** The road repeats itself after this distance, in metres. Every pattern laid on it must fit a whole number of times. */
 export const ROAD_PERIOD = 8 * DASH_PERIOD
 /** The box of air around the car where it rains, in metres. */
-export const AIR = { width: 18, height: 5, length: 18 }
+export const AIR = { width: 10, height: 3.6, length: 14 }
 /** Drops fall at 3, 4 or 5 times the pace of `fall`: whole numbers, so that nothing jumps when it wraps. */
 export const FALL_CYCLES = 4
 /** Splashes lived by one spot before the pattern repeats. */

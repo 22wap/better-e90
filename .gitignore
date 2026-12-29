@@ -1,4 +1,6 @@
 node_modules
 dist
-public/models/*.glb
 *.local
+# Too big or not ours to publish: see scripts/fetch-map.ts and scene/car/model.ts
+apps/screen/public/models/*.glb
+apps/screen/public/map/

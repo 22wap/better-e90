@@ -1,0 +1,143 @@
+<script setup lang="ts">
+import { CarFront, Snowflake } from 'lucide-vue-next'
+import { computed } from 'vue'
+import { apps } from '../apps'
+import { useOutsideTemperature, useSpeed } from '../car'
+import { useCountedAlerts } from '../notifications/alerts'
+import { useStage } from '../stage/stage'
+import { formatNumber } from '../ui/format'
+import SeverityMark from '../ui/SeverityMark.vue'
+import { useButtons } from './buttons'
+import { useSteadyClock } from './clock'
+
+const { app, open, goHome } = useStage()
+const clock = useSteadyClock()
+const { displayed: speed } = useSpeed()
+const { temperature, iceRisk } = useOutsideTemperature()
+const alerts = useCountedAlerts()
+useButtons()
+
+const places = [{ name: null, label: 'Accueil', icon: CarFront }, ...apps]
+const current = computed(() => places.findIndex(({ name }) => name === app.value))
+</script>
+
+<template>
+  <nav class="bar" aria-label="Applications">
+    <p class="clock">{{ clock }}</p>
+    <Transition name="speed">
+      <p v-if="app" class="speed">{{ formatNumber(speed) }}<span class="unit">km/h</span></p>
+    </Transition>
+
+    <div class="places">
+      <div class="mark" :style="{ transform: `translateY(${current * 100}%)` }" />
+      <button
+        v-for="({ name, label, icon }, index) in places"
+        :key="label"
+        type="button"
+        :class="{ current: index === current }"
+        :aria-label="label"
+        :aria-current="index === current ? 'page' : undefined"
+        @click="name ? open(name) : goHome()"
+      >
+        <component :is="icon" :size="38" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+    </div>
+
+    <button v-if="alerts.length" type="button" class="alerts" :aria-label="`Alertes : ${alerts.length}. Voir les données`" @click="open('data')">
+      <SeverityMark :severity="alerts[0]!.severity" />{{ alerts.length }}
+    </button>
+
+    <p v-if="temperature !== null" class="outside">
+      <Snowflake v-if="iceRisk" class="ice" :size="28" :stroke-width="1.75" role="img" aria-label="Risque de verglas" />
+      {{ formatNumber(temperature, 1) }}°
+    </p>
+  </nav>
+</template>
+
+<style scoped>
+.bar {
+  border-right: 1px solid var(--line);
+  background: var(--background);
+  text-align: center;
+}
+.clock {
+  position: absolute;
+  inset: 22px 0 auto;
+  font-size: var(--type-value);
+  line-height: 36px;
+  font-weight: 500;
+}
+.speed {
+  position: absolute;
+  inset: 70px 0 auto;
+  font-size: 50px;
+  line-height: 46px;
+  font-weight: 500;
+}
+.unit {
+  display: block;
+  font-size: 20px;
+  line-height: 20px;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+.speed-enter-active,
+.speed-leave-active {
+  transition: opacity var(--calm);
+}
+.speed-enter-from,
+.speed-leave-to {
+  opacity: 0;
+}
+.places {
+  position: absolute;
+  inset: 152px 0 auto;
+}
+.places button {
+  display: grid;
+  width: 100%;
+  height: 80px;
+  place-items: center;
+  color: var(--text-dim);
+  transition: color var(--quick);
+}
+.places button:active {
+  color: var(--text);
+}
+.places .current {
+  color: var(--amber);
+}
+.mark {
+  position: absolute;
+  left: 0;
+  width: 3px;
+  height: 80px;
+  transition: transform var(--calm) var(--ease-out);
+}
+.mark::before {
+  content: '';
+  position: absolute;
+  inset: 20px 0;
+  background: var(--amber);
+}
+.alerts {
+  position: absolute;
+  inset: 560px 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: var(--touch);
+  font-weight: 500;
+}
+.outside {
+  position: absolute;
+  inset: auto 0 20px;
+  color: var(--text-dim);
+}
+.ice {
+  display: block;
+  margin: 0 auto 2px;
+  color: var(--text);
+}
+</style>

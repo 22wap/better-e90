@@ -1,4 +1,4 @@
-import { DataTexture, DataUtils, EquirectangularReflectionMapping, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat } from 'three'
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three'
 import { clamp, mix, ramp } from './motion'
 
 /** Same picture every time: the road must not look different after a restart. */
@@ -77,41 +77,6 @@ export function createShadowTexture() {
     }
   }
   const texture = new DataTexture(data, width, height)
-  texture.magFilter = texture.minFilter = LinearFilter
-  texture.needsUpdate = true
-  return texture
-}
-
-/** Light seen in a direction by the car's paint: a photo studio with one long ceiling light and a strip on each side. */
-export function studioLight(x: number, y: number, z: number) {
-  const soft = (value: number, half: number, edge: number) => 1 - ramp(half - edge, half + edge, Math.abs(value))
-  let light = y < 0 ? 0.05 + 0.3 * Math.exp(y * 9) : 0.12 + 0.23 * Math.exp(-y * 3.5)
-  if (y > 0.05) light += 5 * soft(x / y, 0.42, 0.12) * soft(z / y, 2.2, 0.5)
-  const side = Math.abs(x)
-  if (side > 0.05) light += 2.2 * soft(y / side - 0.42, 0.13, 0.06) * soft(z / side, 2.6, 0.7)
-  if (Math.abs(z) > 0.05) light += 0.9 * soft(y / Math.abs(z) - 0.3, 0.12, 0.08) * soft(x / z, 0.8, 0.3)
-  return light
-}
-
-/** Equirectangular, which three turns into a PMREM by itself at the first frame. */
-export function createEnvironmentTexture() {
-  const [width, height] = [512, 256]
-  const data = new Uint16Array(width * height * 4)
-  const one = DataUtils.toHalfFloat(1)
-  for (let row = 0; row < height; row++) {
-    const latitude = ((row + 0.5) / height - 0.5) * Math.PI
-    const [y, ring] = [Math.sin(latitude), Math.cos(latitude)]
-    for (let column = 0; column < width; column++) {
-      const longitude = ((column + 0.5) / width - 0.5) * 2 * Math.PI
-      const light = studioLight(Math.cos(longitude) * ring, y, Math.sin(longitude) * ring)
-      const pixel = (row * width + column) * 4
-      data[pixel] = DataUtils.toHalfFloat(light * 0.97)
-      data[pixel + 1] = DataUtils.toHalfFloat(light)
-      data[pixel + 2] = DataUtils.toHalfFloat(light * 1.04)
-      data[pixel + 3] = one
-    }
-  }
-  const texture = new DataTexture(data, width, height, RGBAFormat, HalfFloatType, EquirectangularReflectionMapping)
   texture.magFilter = texture.minFilter = LinearFilter
   texture.needsUpdate = true
   return texture

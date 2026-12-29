@@ -1,0 +1,188 @@
+import { computed, inject, onScopeDispose, readonly, ref, shallowRef, watch, type ComputedRef, type InjectionKey, type Ref, type ShallowRef } from 'vue'
+import { useDisplay } from '../device'
+import { useCar, useHandbrake, useIgnition, useSpeed } from '../car'
+import { useNavigation } from '../navigation'
+import { usePreferences } from '../preferences/preferences'
+import { bootFrame, type BootFrame } from './boot'
+import { bootLayout, layouts, mix, type HomeMode, type Layout } from './layouts'
+import { createMovement, type Movement } from './movement'
+
+export type AppName = 'map' | 'media' | 'data' | 'settings'
+
+/** off: display out. boot: the starting animation is playing, it cannot be skipped. home: car and map. app: one full-screen app. */
+export type Phase = 'off' | 'boot' | 'home' | 'app'
+
+export type Stage = {
+  phase: ComputedRef<Phase>
+  movement: Readonly<Ref<Movement>>
+  mode: ComputedRef<HomeMode>
+  app: Readonly<Ref<AppName | null>>
+  /** False until the starting animation lets the figures in. */
+  revealed: Readonly<Ref<boolean>>
+  /** Something is on its way to its place. */
+  moving: Readonly<Ref<boolean>>
+  /** The starting animation at this instant, null the rest of the time. */
+  boot: Readonly<ShallowRef<BootFrame | null>>
+  /** The placement at this very instant. Changes in place: read it inside `onLayout`. */
+  layout: Readonly<Layout>
+  /** Called at each step of a transition, and once at the start. */
+  onLayout(listener: (layout: Readonly<Layout>) => void): void
+  open(app: AppName): void
+  goHome(): void
+  /** Ends the current transition at once. */
+  skip(): void
+  /** The 3D car has its first picture: the starting animation waits for it. */
+  carReady(): void
+  /** Plays the starting animation again, from anywhere. */
+  replayBoot(): void
+}
+
+export const TRANSITION_MS = 1100
+const TICK_MS = 250
+/** The starting animation holds for the 3D car, but a car that never comes must not leave the screen black. */
+const CAR_WAIT_MS = 4000
+
+const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
+
+export function homeMode(movement: Movement, guiding: boolean): HomeMode {
+  if (movement === 'parked') return 'showroom'
+  return guiding && movement === 'rolling' ? 'guide' : 'split'
+}
+
+/** Decides what the screen shows and glides from one placement to the next. One per screen. */
+export function createStage(): Stage {
+  const { displayed: speed } = useSpeed()
+  const { engaged: handbrake } = useHandbrake()
+  const { status } = useCar()
+  const { on: ignition } = useIgnition()
+  const { on: lit } = useDisplay()
+  const navigation = useNavigation()
+  const preferences = usePreferences()
+
+  const detector = createMovement()
+  const movement = ref<Movement>('parked')
+  const timer = setInterval(() => {
+    const input = { speed: speed.value, handbrake: handbrake.value === true, ignition: status.value === 'online' ? ignition.value : null }
+    movement.value = detector.update(input, performance.now() / 1000)
+  }, TICK_MS)
+
+  const app = ref<AppName | null>(null)
+  const boot = shallowRef<BootFrame | null>(null)
+  const revealed = ref(false)
+  const phase = computed<Phase>(() => (!lit.value ? 'off' : boot.value ? 'boot' : app.value ? 'app' : 'home'))
+  const mode = computed(() => homeMode(preferences.automaticStage ? movement.value : 'paused', navigation.destination.value !== null))
+
+  const listeners = new Set<(layout: Readonly<Layout>) => void>()
+  const layout: Layout = { ...layouts[mode.value] }
+  const from: Layout = { ...layout }
+  const moving = ref(false)
+  let startedAt = 0
+  let carIsReady = false
+  let askedAt = 0
+  let bootEnd: HomeMode = 'showroom'
+  let frame = 0
+
+  const publish = () => listeners.forEach(listener => listener(layout))
+
+  function run(next: (now: number) => void) {
+    cancelAnimationFrame(frame)
+    startedAt = performance.now()
+    moving.value = true
+    frame = requestAnimationFrame(next)
+  }
+
+  function glide(now: number) {
+    const progress = Math.min(1, (now - startedAt) / TRANSITION_MS)
+    mix(from, layouts[mode.value], ease(progress), layout)
+    publish()
+    moving.value = progress < 1
+    frame = moving.value ? requestAnimationFrame(glide) : 0
+  }
+
+  function start(now: number) {
+    if (!carIsReady && now - askedAt < CAR_WAIT_MS) startedAt = now
+    const next = bootFrame((now - startedAt) / 1000)
+    // Chosen once and for all when the car starts to settle: it goes straight to its place, even when already driving.
+    if (next.settle === 0) bootEnd = mode.value
+    mix(bootLayout, layouts[bootEnd], ease(next.settle), layout)
+    layout.badge = next.badge
+    layout.carOpacity = next.car
+    publish()
+    revealed.value = next.revealed
+    boot.value = next.done ? null : next
+    if (!next.done) frame = requestAnimationFrame(start)
+    // The mode may have changed in the meantime.
+    else glideHome()
+  }
+
+  function glideHome() {
+    Object.assign(from, layout)
+    run(glide)
+  }
+
+  function skip() {
+    if (!moving.value || boot.value) return
+    cancelAnimationFrame(frame)
+    startedAt = -Infinity
+    glide(performance.now())
+  }
+
+  function playBoot() {
+    app.value = null
+    revealed.value = false
+    boot.value = bootFrame(0)
+    askedAt = performance.now()
+    run(start)
+  }
+
+  watch(mode, () => {
+    if (!boot.value) glideHome()
+  })
+
+  watch(
+    lit,
+    on => {
+      if (on && preferences.startAnimation) return playBoot()
+      cancelAnimationFrame(frame)
+      app.value = null
+      boot.value = null
+      revealed.value = on
+      if (on) glideHome()
+    },
+    { immediate: true },
+  )
+
+  onScopeDispose(() => {
+    clearInterval(timer)
+    cancelAnimationFrame(frame)
+  })
+
+  return {
+    phase,
+    movement: readonly(movement),
+    mode,
+    app: readonly(app),
+    revealed: readonly(revealed),
+    moving: readonly(moving),
+    boot,
+    layout,
+    onLayout(listener) {
+      listeners.add(listener)
+      onScopeDispose(() => listeners.delete(listener))
+      listener(layout)
+    },
+    open: name => void (app.value = name),
+    goHome: () => void (app.value = null),
+    skip,
+    carReady: () => void (carIsReady = true),
+    replayBoot: playBoot,
+  }
+}
+
+export const stageKey: InjectionKey<Stage> = Symbol('stage')
+
+export function useStage(): Stage {
+  const stage = inject(stageKey)
+  if (!stage) throw new Error('No stage provided')
+  return stage
+}

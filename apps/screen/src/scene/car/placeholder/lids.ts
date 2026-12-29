@@ -73,8 +73,10 @@ export function buildBonnet(materials: Materials) {
   pair.part('plastic', wall(deck, top.map(row => row.at(-1)!).toReversed(), 0, 0.025))
   const nose = new Vector3(0, 0, 2.085)
   deck(0, -nose.z, nose)
-  badge(kit, nose, normalAt(deck, 0, -nose.z, new Vector3()), 0.041)
-  return { group: kit.build(new Vector3(0, 0.95, BONNET_BACK.side + 0.03)) }
+  const { mesh: mark } = badge(kit, materials, nose, normalAt(deck, 0, -nose.z, new Vector3()), 0.041)
+  const pivot = new Vector3(0, 0.95, BONNET_BACK.side + 0.03)
+  mark.position.sub(pivot)
+  return { group: kit.build(pivot).add(mark) }
 }
 
 export function buildBoot(materials: Materials) {
@@ -111,11 +113,16 @@ export function buildBoot(materials: Materials) {
   const tilt = Math.asin(facing.y)
   kit.part('plastic', block([0.56, 0.135, 0.012], [0, number.y, number.z + 0.002], 0.005, tilt))
   kit.part('chrome', block([0.6, 0.02, 0.022], [0, 0.896, number.z + 0.004], 0.006, tilt))
-  const mark = skin(END, 0.945, new Vector3())
-  badge(kit, mark, normalAt(skin, END, 0.945, new Vector3()), 0.036)
+  const mark = badge(kit, materials, skin(END, 0.945, new Vector3()), normalAt(skin, END, 0.945, new Vector3()), 0.036)
 
   const pivot = new Vector3(0, 1.0, -1.66)
-  return { group: kit.build(pivot), lamps, plate: { position: number.addScaledVector(facing, 0.007).sub(pivot), tilt } }
+  mark.mesh.position.sub(pivot)
+  return {
+    group: kit.build(pivot).add(mark.mesh),
+    badge: mark.anchor,
+    lamps,
+    plate: { position: number.addScaledVector(facing, 0.007).sub(pivot), tilt },
+  }
 }
 
 /** Dark ledge between a compartment and the shut line around it. */

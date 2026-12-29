@@ -9,7 +9,14 @@
     "check": "vue-tsc --noEmit",
     "test": "bun test"
   },
-  "dependencies": { "@e90/protocol": "workspace:*", "three": "^0.188.0", "vue": "^3.5.48" },
+  "dependencies": {
+    "@e90/protocol": "workspace:*",
+    "lucide-vue-next": "^1.0.0",
+    "maplibre-gl": "^6.23.1",
+    "pmtiles": "^4.5.0",
+    "three": "^0.188.0",
+    "vue": "^3.5.48"
+  },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/three": "^0.188.0",

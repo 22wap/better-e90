@@ -9,6 +9,7 @@ const parked: SceneState = {
   openings: { frontLeft: 0, frontRight: 0, rearLeft: 0, rearRight: 0, boot: 0, bonnet: 0 },
   windows: { frontLeft: 0, frontRight: 0, rearLeft: 0, rearRight: 0 },
   mirrorsFolded: false,
+  parked: true,
   lamps: {
     parking: false,
     lowBeam: false,

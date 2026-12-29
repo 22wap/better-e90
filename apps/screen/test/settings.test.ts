@@ -1,0 +1,73 @@
+import { signalKeys } from '@e90/protocol'
+import { describe, expect, test } from 'bun:test'
+import { judgeRoundTrip, judgeSignals, runTest, type TestLine } from '../src/apps/settings/box-test'
+import { paints, toHex, toHsl } from '../src/apps/settings/colour'
+import { sortMissing } from '../src/car'
+
+describe('missing signals', () => {
+  test('with the ignition off, silent control units are normal but a lost door contact is not', () => {
+    const [fault, resting, ...rest] = sortMissing(['engine.oilTemperature', 'body.boot', 'alerts.faultCodes'], {
+      awake: true,
+      terminal: 'off',
+    })
+    expect(fault).toEqual({ silence: 'fault', count: 1, families: [{ family: 'body', labels: ['Coffre ouvert'] }] })
+    expect(resting).toMatchObject({ silence: 'ignitionOff', count: 2 })
+    expect(rest).toEqual([])
+  })
+
+  test('with the ignition on, the same silence is a fault', () => {
+    expect(sortMissing(['engine.oilTemperature'], { awake: true, terminal: 'on' })).toMatchObject([{ silence: 'fault', count: 1 }])
+  })
+
+  test('a sleeping car says nothing, the buttons wired to the box still must', () => {
+    const missing = signalKeys.filter(key => key !== 'power.awake')
+    const groups = sortMissing(missing, { awake: false, terminal: null })
+    expect(groups.map(({ silence }) => silence)).toEqual(['fault', 'asleep'])
+    expect(groups[0]!.families.map(({ family }) => family)).toEqual(['controls'])
+  })
+})
+
+describe('box test', () => {
+  test('a failed line leaves the next ones untested', async () => {
+    const ran: string[] = []
+    const lines: Partial<TestLine>[] = [{}, {}, {}]
+    const step = (label: string, verdict: 'ok' | 'failed') => ({
+      label,
+      run() {
+        ran.push(label)
+        return { verdict, text: label }
+      },
+    })
+    await runTest(
+      [step('a', 'ok'), step('b', 'failed'), step('c', 'ok')],
+      (index, line) => Object.assign(lines[index]!, line),
+      async () => {},
+    )
+    expect(ran).toEqual(['a', 'b'])
+    expect(lines.map(({ state }) => state)).toEqual(['ok', 'failed', 'skipped'])
+  })
+
+  test('round trip: the middle time counts, one slow answer does not', () => {
+    expect(judgeRoundTrip([8, 9, 300, 10, 9], 5)).toEqual({ verdict: 'ok', text: '9 ms (de 8 à 300)' })
+    expect(judgeRoundTrip([240, 250, 260], 3).verdict).toBe('warning')
+    expect(judgeRoundTrip([8, 9], 5).verdict).toBe('warning')
+    expect(judgeRoundTrip([], 5).verdict).toBe('failed')
+  })
+
+  test('signals at rest are not a problem', () => {
+    const resting = { silence: 'ignitionOff' as const, count: 50, families: [] }
+    expect(judgeSignals(90, 140, [resting]).verdict).toBe('ok')
+    expect(judgeSignals(89, 140, [{ ...resting, silence: 'fault', count: 1 }, resting])).toEqual({
+      verdict: 'warning',
+      text: '89 sur 140, 1 manquant',
+    })
+  })
+})
+
+test('mixing a colour by hand starts from the one on the car', () => {
+  const channels = (hex: string) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16))
+  for (const { colour } of paints) {
+    const back = channels(toHex(toHsl(colour)))
+    channels(colour).forEach((channel, index) => expect(Math.abs(channel - back[index]!)).toBeLessThanOrEqual(3))
+  }
+})

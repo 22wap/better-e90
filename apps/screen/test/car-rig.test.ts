@@ -16,6 +16,7 @@ const parked: SceneState = {
   openings: { ...perCorner(() => 0), boot: 0, bonnet: 0 },
   windows: perCorner(() => 0),
   mirrorsFolded: false,
+  parked: true,
   lamps: perLamp(() => false),
   interiorLight: 0,
   wiping: false,
@@ -44,6 +45,7 @@ function fakeCar() {
     glows: [],
     headlamps: { left: new Vector3(), right: new Vector3() },
     plate: null,
+    badge: { position: new Vector3(), facing: new Vector3(0, 0, -1), radius: 0.04 },
     dispose() {},
   }
   const animator = createAnimator(rig)

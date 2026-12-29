@@ -8,6 +8,7 @@
  * - wheels: centre of the hub; everything in the node turns (leave the brake caliper out)
  * - mirrors: folding axis; wipers: arm spindle, modelled at rest; windows: anywhere, they slide down by their own height
  * - lamps: any mesh or group, its materials light up; they must not be shared with parts that stay dark
+ * - badge_rear: the round badge of the boot, the starting animation leaves from its middle
  * Two materials are looked up by name too: `paint` and `interior`.
  */
 import { Box3, Color, Group, Mesh, MeshStandardMaterial, Quaternion, Texture, Vector3, type Object3D } from 'three'
@@ -27,6 +28,7 @@ const names = {
   mirror: { left: 'mirror_left', right: 'mirror_right' },
   wipers: ['wiper_left', 'wiper_right'],
   plate: 'plate',
+  badge: 'badge_rear',
   lamps: {
     parking: ['lamp_parking_front_left', 'lamp_parking_front_right', 'lamp_parking_rear_left', 'lamp_parking_rear_right'],
     lowBeam: ['lamp_low_left', 'lamp_low_right'],
@@ -160,6 +162,9 @@ export function createModelRig(scene: Object3D): CarRig {
   const headlamp = (x: number) =>
     glows.find(glow => glow.lamp === 'lowBeam' && glow.position.x * x > 0)?.position ?? new Vector3(x, 0.66, 2.05)
 
+  const badge = find(names.badge)
+  const badgeBox = badge && new Box3().setFromObject(badge)
+
   const interior = named(names.materials.interior)
   for (const material of interior) {
     material.emissive = new Color(CABIN_LIGHT)
@@ -189,6 +194,11 @@ export function createModelRig(scene: Object3D): CarRig {
     glows,
     headlamps: { left: headlamp(0.6), right: headlamp(-0.6) },
     plate: find(names.plate),
+    badge: {
+      position: badgeBox?.getCenter(new Vector3()) ?? new Vector3(0, 0.945, -2.2),
+      facing: new Vector3(0, 0, -1),
+      radius: badgeBox ? badgeBox.getSize(new Vector3()).x / 2 : 0.036,
+    },
     dispose() {
       wheelBlur.dispose()
       root.traverse(node => {

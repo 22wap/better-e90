@@ -1,18 +1,35 @@
-import { CircleGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry } from 'three'
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils } from 'three'
 import type { SceneState } from '../state'
 import { DASH, DASH_PERIOD, ROAD_PERIOD } from './motion'
 import { createAsphaltTexture, createShadowTexture, SHADOW } from './textures'
-import { MELT, type WorldUniforms } from './uniforms'
+import { DARK, type WorldUniforms } from './uniforms'
 
-const RADIUS = 70
+/** Metres. Beyond, even the headlights have died out. */
+const SIZE = { width: 26, length: 34 }
+
+const vertexShader = /* glsl */ `
+varying vec2 vGround;
+varying vec3 vClip;
+varying vec3 vSeen;
+void main() {
+  vGround = position.xz;
+  vec4 seen = viewMatrix * vec4(position, 1.0);
+  vSeen = seen.xyz;
+  gl_Position = projectionMatrix * seen;
+  vClip = gl_Position.xyw;
+}
+`
 
 const PARAMETERS = /* glsl */ `
+#include <common>
+#include <lights_pars_begin>
 uniform sampler2D asphalt;
-uniform float speed, travel, road, bend, daylight, power, wet, snowCover, frost;
+uniform float speed, travel, road, bend, daylight, power, wet, snowCover, frost, warmth;
 uniform vec3 glow[4];
 varying vec2 vGround;
 varying vec3 vClip;
-${MELT}
+varying vec3 vSeen;
+${DARK}
 
 /** Metres painted from 0 to s. Averaging it over a length gives exact motion blur and smoothing, whatever the speed. */
 float painted(float s) {
@@ -35,18 +52,18 @@ vec4 blurred(vec2 place, vec2 size, vec2 span) {
 vec3 lampOnGround(vec3 lamp, float facing, vec3 colour, vec3 point, vec3 mirrored, vec3 albedo, float wetness) {
   if (colour.r == 0.0) return vec3(0.0);
   vec3 offset = point - lamp;
-  float pool = smoothstep(-0.2, 1.3, offset.z * facing) / (0.35 + dot(offset, offset) * dot(offset, offset) * 0.22);
+  float pool = smoothstep(-0.3, 0.5, offset.z * facing) / (0.35 + dot(offset, offset) * dot(offset, offset) * 0.22);
   vec2 heading = mirrored.xz / max(0.001, length(mirrored.xz));
   float along = -dot(offset.xz, heading);
   float across = offset.x * heading.y - offset.z * heading.x;
   float rise = mirrored.y / max(0.001, length(mirrored.xz)) * along - lamp.y;
   float visible = smoothstep(0.0, 1.5, (cameraPosition.z - lamp.z) * facing) * smoothstep(0.0, 0.8, along);
   float reflection = visible * (exp(-across * across * 45.0 - rise * rise * 5.0) + 0.25 * exp(-across * across * 9.0 - rise * rise * 1.5));
-  return colour * (albedo * pool * 7.0 + reflection * wetness * 0.55);
+  return colour * mix(1.0, 0.5, daylight) * (min(albedo, 0.09) * pool * 7.0 + reflection * wetness * 0.55);
 }
 `
 
-/** Replaces the plain colour of the material. */
+/** What the road is made of here: `albedo`, `paint`, `wetness`. */
 const SURFACE = /* glsl */ `
 float along = vGround.y + travel;
 float across = vGround.x - bend * vGround.y * vGround.y;
@@ -73,57 +90,71 @@ albedo = mix(albedo, vec3(0.46), clamp(paint, 0.0, 1.0));
 float track = road * exp(-pow((abs(across) - 0.75) / 0.2, 2.0));
 float white = (1.0 - smoothstep(0.3, 0.75, patches + 0.5 * texel)) * (1.0 - 0.75 * track);
 float icing = max(snowCover * (0.15 + 0.75 * white), frost * 0.13 * white * (1.0 + texel));
-albedo = mix(albedo, vec3(0.33, 0.385, 0.455), icing);
+albedo = mix(albedo, vec3(0.2, 0.227, 0.262), icing);
 
-vec2 reach = mix(vec2(7.5, 9.0), vec2(15.0, 62.0), road);
-float fade = 1.0 - smoothstep(0.22, 1.0, length(vec2(across, vGround.y) / reach));
-diffuseColor = vec4(albedo, fade * melt(vClip.xy / vClip.z));
 `
 
-const ROUGHNESS = /* glsl */ `
-float roughnessFactor = mix(mix(0.93, 0.2, wetness), 0.75, icing);
-`
-
-const NORMAL = /* glsl */ `
-vec2 slope = (grain.gb - 0.5) * mix(0.9, 0.12, wetness) * (1.0 - smear);
-normal = normalize(normal + (viewMatrix * vec4(-slope.x, 0.0, -slope.y, 0.0)).xyz);
-`
-
-const LAMPS = /* glsl */ `
+/** The light it receives: the studio's pool around the car, the headlights, the small lamps. */
+const LIGHT = /* glsl */ `
 vec3 point = vec3(vGround.x, 0.0, vGround.y);
-vec3 mirrored = reflect(normalize(point - cameraPosition), vec3(0.0, 1.0, 0.0));
-totalEmissiveRadiance += lampOnGround(vec3(0.66, 0.82, -2.2), -1.0, glow[0], point, mirrored, albedo, wetness)
-  + lampOnGround(vec3(-0.66, 0.82, -2.2), -1.0, glow[1], point, mirrored, albedo, wetness)
-  + lampOnGround(vec3(0.7, 0.64, 2.1), 1.0, glow[2], point, mirrored, albedo, wetness)
-  + lampOnGround(vec3(-0.7, 0.64, 2.1), 1.0, glow[3], point, mirrored, albedo, wetness);
-totalEmissiveRadiance += paint * vec3(0.016, 0.017, 0.018) * power;
-`
+vec3 look = normalize(point - cameraPosition);
+vec3 mirrored = reflect(look, vec3(0.0, 1.0, 0.0));
+vec2 slope = (grain.gb - 0.5) * (1.0 - smear) * (1.0 - 0.8 * wetness);
 
-/** The car hides the studio from the wet ground: seen as an ellipsoid, it leaves its dark reflection. */
-const REFLECTED_CAR = /* glsl */ `
+float pool = near(vGround, vec2(2.8, vGround.y > 0.0 ? mix(4.0, 6.0, road) : mix(3.8, 3.2, road)));
+vec3 tint = mix(vec3(0.76, 0.87, 1.0), vec3(1.0) + vec3(0.05, 0.0, -0.05) * warmth, 0.25 + 0.75 * daylight);
+vec3 studio = tint * mix(0.42, 1.75, daylight) * power;
+vec3 colour = albedo * studio * pool * (1.0 + dot(slope, vec2(-1.2, 1.6)));
+
+/* A wet road mirrors the light above the car, except where the car itself, seen as an ellipsoid, stands in the way. */
 vec3 start = (point - vec3(0.0, 0.62, 0.0)) / vec3(1.0, 0.85, 2.45);
 vec3 ray = mirrored / vec3(1.0, 0.85, 2.45);
 float nearest = max(0.0, -dot(start, ray) / dot(ray, ray));
-reflectedLight.indirectSpecular *= mix(1.0, 0.45, wetness) * smoothstep(0.7, 1.15, length(start + ray * nearest));
+float open = smoothstep(0.7, 1.2, length(start + ray * nearest));
+float grazing = pow(1.0 - mirrored.y, 4.0);
+colour += studio * wetness * open * pool * (0.012 + 0.075 * grazing) * (1.0 + slope.y * 3.0);
+
+vec3 lamps = lampOnGround(vec3(0.66, 0.82, -2.2), -1.0, glow[0], point, mirrored, albedo, wetness)
+  + lampOnGround(vec3(-0.66, 0.82, -2.2), -1.0, glow[1], point, mirrored, albedo, wetness)
+  + lampOnGround(vec3(0.7, 0.64, 2.1), 1.0, glow[2], point, mirrored, albedo, wetness)
+  + lampOnGround(vec3(-0.7, 0.64, 2.1), 1.0, glow[3], point, mirrored, albedo, wetness);
+#if NUM_SPOT_LIGHTS > 0
+  vec3 up = viewMatrix[1].xyz;
+  IncidentLight beam;
+  #pragma unroll_loop_start
+  for (int i = 0; i < NUM_SPOT_LIGHTS; i++) {
+    getSpotLightInfo(spotLights[i], vSeen, beam);
+    lamps += beam.color * max(0.0, dot(beam.direction, up)) * albedo * RECIPROCAL_PI;
+  }
+  #pragma unroll_loop_end
+#endif
+float dying = 1.0 - smoothstep(1.0, vGround.y > 0.0 ? 10.0 : 5.0, outside(vGround));
+colour += lamps * dying * dying;
+`
+
+/** Light added to the page or the map behind. It hides them only as far as it is bright: never a dark patch. */
+const OUTPUT = /* glsl */ `
+gl_FragColor = vec4(colour, 1.0);
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+float edge = melt(vClip.xy / vClip.z);
+float grit = (rand(gl_FragCoord.xy) - 0.5) / 255.0;
+float solid = pool * min(1.0, 5.0 * gl_FragColor.g);
+gl_FragColor = vec4(max(vec3(0.0), gl_FragColor.rgb + grit) * edge, solid * edge);
 `
 
 export function createGround(uniforms: WorldUniforms) {
   const asphalt = createAsphaltTexture()
-  const surface = new MeshStandardMaterial({ transparent: true, depthWrite: false, dithering: true })
-  surface.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, uniforms, { asphalt: { value: asphalt } })
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vGround;\nvarying vec3 vClip;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvGround = position.xz;\nvClip = gl_Position.xyw;')
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${PARAMETERS}`)
-      .replace('#include <map_fragment>', SURFACE)
-      .replace('#include <roughnessmap_fragment>', ROUGHNESS)
-      .replace('#include <normal_fragment_maps>', NORMAL)
-      .replace('#include <emissivemap_fragment>', LAMPS)
-      .replace('#include <aomap_fragment>', REFLECTED_CAR)
-  }
-  const floor = new Mesh(new CircleGeometry(RADIUS, 48).rotateX(-Math.PI / 2), surface)
+  const surface = new ShaderMaterial({
+    uniforms: { ...UniformsUtils.clone(UniformsLib.lights), ...uniforms, asphalt: { value: asphalt } },
+    vertexShader,
+    fragmentShader: `${PARAMETERS}\nvoid main() {\n${SURFACE}\n${LIGHT}\n${OUTPUT}\n}`,
+    lights: true,
+    transparent: true,
+    premultipliedAlpha: true,
+    depthWrite: false,
+  })
+  const floor = new Mesh(new PlaneGeometry(SIZE.width, SIZE.length).rotateX(-Math.PI / 2), surface)
   floor.renderOrder = -5
 
   const picture = createShadowTexture()
@@ -142,9 +173,9 @@ export function createGround(uniforms: WorldUniforms) {
   }
 }
 
-/** Ground light of the small lamps. Headlights are real lights and belong to the car. */
+/** Ground light of the small lamps. Headlights are real lights and belong to the car: the only spots this ground reacts to. */
 export function writeGlow({ glow: { value } }: WorldUniforms, lamps: Readonly<SceneState['lamps']>) {
-  const rear = Number(lamps.parking || lamps.lowBeam) * 0.22 + Number(lamps.brake) * 0.9 + Number(lamps.fogRear) * 0.7
+  const rear = Number(lamps.parking || lamps.lowBeam) * 0.3 + Number(lamps.brake) * 0.5 + Number(lamps.fogRear) * 0.4
   const back = Number(lamps.reverse) * 0.8
   const front = Number(lamps.parking || lamps.lowBeam) * 0.12 + Number(lamps.fogFront) * 0.5
   for (let i = 0; i < 4; i++) {
