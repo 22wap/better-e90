@@ -45,7 +45,7 @@ export const alerts = defineSystem({
     brakeFluidLow: bool('Liquide de frein bas'),
     extraFault: oneOf('Panne', ['none', 'glowPlug', 'egrValve', 'dpfSensor', 'boostPressure', 'alternator']),
   },
-  create() {
+  create(mechanics) {
     let live = false
     /** In order of arrival. */
     const active: number[] = []
@@ -118,17 +118,17 @@ export const alerts = defineSystem({
         report(63, leakDriven > PUNCTURE_SECONDS)
 
         const voltage = get('power.batteryVoltage')
-        const alternatorDead = inputs.extraFault === 'alternator'
+        mechanics.alternatorDead = inputs.extraFault === 'alternator'
         notCharging = running && voltage < 12.9 ? notCharging + dt : 0
-        const uncharged = running && (alternatorDead || notCharging > NOT_CHARGING_SECONDS)
-        report(213, uncharged, alternatorDead || voltage < 13.2)
+        const uncharged = notCharging > NOT_CHARGING_SECONDS
+        report(213, uncharged, voltage < 13.2)
         store('P0620', uncharged)
         flatBattery = terminal === 'on' && !running && voltage < 11.9 ? flatBattery + dt : 0
         report(229, flatBattery > FLAT_BATTERY_SECONDS, voltage < 12.2)
 
         lowBoost = running && get('engine.boostTarget') - get('engine.boostPressure') > LOW_BOOST_GAP ? lowBoost + dt : 0
         const underboosted = inputs.extraFault === 'boostPressure' || lowBoost > LOW_BOOST_SECONDS
-        // The engine keeps its reduced power until the ignition is switched off, even if the pressure comes back.
+        // The engine reads it and keeps its reduced power until the ignition is switched off, even if the pressure comes back.
         report(29, underboosted, true)
         store('4530', underboosted)
 

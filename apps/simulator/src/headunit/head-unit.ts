@@ -1,6 +1,7 @@
 import type { CommandResult, DeviceCommandName, DeviceCommands, DeviceState, System } from '@e90/protocol'
 import type { Engine } from '../engine/engine'
 import type { HeadUnitAction } from '../server/control'
+import { deviceArgumentsError, isDeviceCommand } from './arguments'
 import { BluetoothAdapter } from './bluetooth'
 import { Screen } from './display'
 import { Player } from './player'
@@ -24,6 +25,7 @@ export class HeadUnit {
   private readonly projection = new Projector()
   private readonly wifi = new WifiAdapter()
   private readonly display = new Screen()
+  private carAwake = false
 
   private readonly handlers: Handlers = {
     'media.play': () => this.player.play(),
@@ -80,13 +82,16 @@ export class HeadUnit {
     this.bluetooth.step(dt)
     this.wifi.step(dt)
     this.display.step(dt, car)
+    this.followCar(car.get('power.awake'))
     this.followPhone()
     this.player.step(dt)
   }
 
   command(name: string, args: unknown): CommandResult {
-    if (!Object.hasOwn(this.handlers, name)) return { ok: false, reason: 'unknownCommand', detail: name }
-    const refusal = this.handlers[name as DeviceCommandName](args as never)
+    if (!isDeviceCommand(name)) return { ok: false, reason: 'unknownCommand', detail: name }
+    const invalid = deviceArgumentsError(name, args)
+    if (invalid) return { ok: false, reason: 'invalidArguments', detail: invalid }
+    const refusal = this.handlers[name](args as never)
     this.followPhone()
     return refusal ? { ok: false, reason: 'unavailable', detail: refusal } : { ok: true }
   }
@@ -115,6 +120,12 @@ export class HeadUnit {
       case 'moveTo':
         return this.position.moveTo([action.longitude, action.latitude], action.road)
     }
+  }
+
+  /** Asleep, the car feeds nothing any more: the music stops. */
+  private followCar(awake: boolean) {
+    if (this.carAwake && !awake) this.player.pause()
+    this.carAwake = awake
   }
 
   private followPhone() {

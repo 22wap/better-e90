@@ -1,5 +1,6 @@
 import type { Place, Point } from '../navigation'
 import { metresBetween } from '../navigation/geometry'
+import { plain } from './words'
 
 const MOST_CHOICES = 3
 /** What answers the question as well and stands this close is the same place to a driver: a station and its bus stops. */
@@ -9,8 +10,7 @@ const MUCH_CLOSER = 5
 const WITHIN_REACH_METRES = 100_000
 
 const emptyWords = new Set(['le', 'la', 'les', 'l', 'de', 'du', 'des', 'd', 'a', 'au', 'aux', 'en'])
-const wordsOf = (text: string) =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter(word => word && !emptyWords.has(word))
+const wordsOf = (text: string) => plain(text).split(' ').filter(word => word && !emptyWords.has(word))
 
 const pointOf = ({ longitude, latitude }: Place): Point => [longitude, latitude]
 

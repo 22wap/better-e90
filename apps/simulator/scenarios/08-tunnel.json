@@ -14,5 +14,10 @@
     { "at": 28.5, "inputs": { "drive.targetSpeed": 70 } },
     { "at": 48, "over": 1, "inputs": { "environment.brightness": 95, "environment.sun": 80 } },
     { "at": 49, "inputs": { "drive.targetSpeed": 90 } }
+  ],
+  "expects": [
+    { "at": 27, "signals": { "lights.lowBeam": false, "environment.night": false } },
+    { "at": 33, "signals": { "lights.lowBeam": true, "environment.night": true } },
+    { "at": 53, "signals": { "lights.lowBeam": false, "environment.night": false } }
   ]
 }

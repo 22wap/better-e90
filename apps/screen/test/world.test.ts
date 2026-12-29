@@ -27,7 +27,6 @@ const parked: SceneState = {
   daylight: 0.8,
   outsideTemperature: 15,
   iceRisk: false,
-  awake: true,
 }
 
 function run(motion: ReturnType<typeof createMotion>, state: SceneState, seconds: number, dt = 1 / 60) {
@@ -70,7 +69,7 @@ test('the picture comes back to rest once parked in the dry, not while it rains'
   expect(run(motion, { ...storm, speed: 0 }, 20)).toBe(true)
   expect(run(motion, parked, 20)).toBe(false)
   expect(motion).toMatchObject({ speed: 0, road: 0, bend: 0, rush: 0, rain: 0, snowCover: 0, frost: 0, daylight: 0.8 })
-  expect(run(motion, { ...parked, awake: false, outsideTemperature: null }, 20)).toBe(false)
+  expect(run(motion, { ...parked, outsideTemperature: null }, 20)).toBe(false)
 })
 
 test('a change seen on a frame without elapsed time still asks for the next frame', () => {

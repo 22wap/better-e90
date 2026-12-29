@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { Engine, STEP_SECONDS } from '../src/engine/engine'
 import type { System } from '../src/engine/system'
+import { systems } from '../src/engine/systems'
 import { alerts } from '../src/engine/systems/alerts'
 
 function setup() {
@@ -124,4 +125,34 @@ test('service distances follow the kilometres driven, not an odometer being set'
     run(1)
   }
   expect(before - engine.get('alerts.serviceOilDistance')).toBeCloseTo(5)
+})
+
+test('a dead alternator empties the battery before it is announced, a weak turbo takes the power away', () => {
+  const engine = new Engine(systems)
+  const run = (seconds: number) => {
+    for (let i = Math.round(seconds / STEP_SECONDS); i > 0; i--) engine.step()
+  }
+  engine.setInput('engine.warm', true)
+  engine.setInput('power.key', 'start')
+  run(5)
+  expect(engine.get('power.batteryVoltage')).toBeGreaterThan(13.5)
+  engine.setInput('alerts.extraFault', 'alternator')
+  run(10)
+  expect(engine.get('power.batteryVoltage')).toBeLessThan(12.9)
+  expect(engine.get('power.alternatorCurrent')).toBe(0)
+  expect(engine.get('alerts.checkControl')).toContain(213)
+
+  const fullTorque = () => {
+    engine.setInput('drive.throttle', 100)
+    run(8)
+    const torque = engine.get('engine.torque')
+    engine.setInput('drive.throttle', 0)
+    run(8)
+    return torque
+  }
+  engine.setInput('drive.handbrake', false)
+  engine.setInput('drive.autoShift', true)
+  const healthy = fullTorque()
+  engine.setInput('alerts.extraFault', 'boostPressure')
+  expect(fullTorque()).toBeLessThan(healthy * 0.7)
 })

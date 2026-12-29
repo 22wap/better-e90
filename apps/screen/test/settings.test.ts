@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { judgeRoundTrip, judgeSignals, runTest, type TestLine } from '../src/apps/settings/box-test'
 import { paints, toHex, toHsl } from '../src/apps/settings/colour'
 import { sortMissing } from '../src/car'
+import { defaultPreferences, readPreferences } from '../src/preferences/preferences'
 
 describe('missing signals', () => {
   test('with the ignition off, silent control units are normal but a lost door contact is not', () => {
@@ -62,6 +63,11 @@ describe('box test', () => {
       text: '89 sur 140, 1 manquant',
     })
   })
+})
+
+test('a button this version added works on a screen whose buttons were saved before', () => {
+  const { buttons } = readPreferences(JSON.stringify({ buttons: { console1: { do: 'assistant' } } }))
+  expect(buttons).toEqual({ ...defaultPreferences().buttons, console1: { do: 'assistant' } })
 })
 
 test('mixing a colour by hand starts from the one on the car', () => {

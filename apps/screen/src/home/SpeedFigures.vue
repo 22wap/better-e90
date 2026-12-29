@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useGear, useSpeed } from '../car'
+import { heldWhile, useGear, useSpeed } from '../car'
 import { useStage } from '../stage/stage'
 import { DASH, formatNumber } from '../ui/format'
 import { useSteadyRpm } from './steady-rpm'
@@ -13,6 +13,11 @@ const { gear } = useGear()
 const rpm = useSteadyRpm()
 const place = computed(() => (mode.value !== 'drive' ? 'standing' : enlarged ? 'large' : 'small'))
 const shown = computed(() => formatNumber(speed.value))
+/** Along the road it stands among the other readings. */
+const shownRpm = heldWhile(
+  () => place.value !== 'standing',
+  () => formatNumber(rpm.value),
+)
 </script>
 
 <!--
@@ -25,7 +30,7 @@ const shown = computed(() => formatNumber(speed.value))
     <div class="under glides" :class="{ absent: place !== 'standing' }">
       <p class="unit">km/h</p>
       <p class="row">
-        <span class="gear">{{ gear ?? DASH }}</span><span class="rpm">{{ formatNumber(rpm) }}</span><span class="unit">tr/min</span>
+        <span class="gear">{{ gear ?? DASH }}</span><span class="rpm">{{ shownRpm }}</span><span class="unit">tr/min</span>
       </p>
     </div>
     <p class="gear beside glides" :class="{ absent: place === 'standing' }">{{ gear ?? DASH }}</p>

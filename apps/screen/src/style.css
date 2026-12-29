@@ -62,7 +62,7 @@
 }
 
 body {
-  background: var(--background);
+  background: #000;
   color: var(--text);
   font: var(--type-body) / 1.2 Barlow, system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
@@ -88,7 +88,8 @@ button:focus-visible {
   position: relative;
   width: 1920px;
   height: 720px;
-  overflow: hidden;
+  /* Not `hidden`, which still scrolls when something below the edge takes the focus. */
+  overflow: clip;
 }
 
 /*

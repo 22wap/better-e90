@@ -1,6 +1,7 @@
 import { signalKeys, type CommandArgs, type CommandName, type SignalKey, type SignalPatch, type SignalValue } from '@e90/protocol'
 import { inject, readonly, ref, shallowRef, type InjectionKey, type Ref, type ShallowRef } from 'vue'
 import type { Link, LinkIdentity, LinkStatus } from '../link/link'
+import { carryOn } from './clock'
 
 /** null: the car is not giving this value right now (asleep, ignition off, link lost, not fitted). */
 export type SignalRef<K extends SignalKey> = Readonly<ShallowRef<SignalValue<K> | null>>
@@ -13,7 +14,8 @@ export type Car = {
   /** Who is answering, null before the first contact. */
   identity: Readonly<Ref<LinkIdentity | null>>
   signal<K extends SignalKey>(key: K): SignalRef<K>
-  send: CarLink['send']
+  /** What time it is for the car, carried on while it is silent. null until it has said so once. */
+  clock: Readonly<Ref<Date | null>>
   ping: CarLink['ping']
   /** When values last came in, on the clock of `performance.now()`. */
   lastValueAt(): number | null
@@ -42,7 +44,15 @@ export function createCar(link: CarLink): Car {
     },
   })
 
-  return { status: readonly(status), identity, signal: key => refs[key] as SignalRef<typeof key>, send: link.send, ping: link.ping, lastValueAt: () => lastValueAt, close }
+  return {
+    status: readonly(status),
+    identity,
+    signal: key => refs[key] as SignalRef<typeof key>,
+    clock: carryOn(refs['power.clock']),
+    ping: link.ping,
+    lastValueAt: () => lastValueAt,
+    close,
+  }
 }
 
 export const carKey: InjectionKey<Car> = Symbol('car')
@@ -55,9 +65,3 @@ export function useCar(): Car {
 
 /** One live value. Domain composables build on this: views should prefer those. */
 export const useSignal = <K extends SignalKey>(key: K): SignalRef<K> => useCar().signal(key)
-
-/** One action. Its promise always resolves, with the reason when the car refuses: the control that asked shows it. */
-export function useCommand<N extends CommandName>(name: N) {
-  const { send } = useCar()
-  return (args: CarCommands[N]) => send(name, args)
-}

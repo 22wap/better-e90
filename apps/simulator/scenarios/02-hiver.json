@@ -18,5 +18,11 @@
     { "at": 65, "inputs": { "drive.targetSpeed": 50 } },
     { "at": 80, "inputs": { "climate.defrostFront": false, "climate.defrostRear": false } },
     { "at": 98, "inputs": { "drive.targetSpeed": 0 } }
+  ],
+  "expects": [
+    { "at": 12, "shows": [79] },
+    { "at": 30, "signals": { "climate.defrostFront": true, "climate.defrostRear": true } },
+    { "at": 75, "signals": { "drive.speed": { "min": 40 } } },
+    { "at": 97, "signals": { "engine.coolantTemperature": { "min": -5, "max": 20 } } }
   ]
 }

@@ -123,6 +123,18 @@ test('a playing song is told again only when it is not where the screen counts i
   expect(feed.next(headUnit.state, 12)?.media?.elapsed).toBeCloseTo(60)
 })
 
+test('the music stops when the car falls asleep', () => {
+  const { engine, headUnit, run } = bench()
+  engine.setInput('power.key', 'on')
+  run(1)
+  headUnit.command('media.play', {})
+  engine.setInput('power.key', 'out')
+  run(10)
+  expect(headUnit.state.media!.playing).toBe(true)
+  while (engine.get('power.awake')) run(1)
+  expect(headUnit.state.media!.playing).toBe(false)
+})
+
 test('the display outlives the car by ten seconds and wakes with it', () => {
   const { engine, headUnit, run } = bench()
   const lit = () => headUnit.state.display!.on

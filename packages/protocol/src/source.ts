@@ -18,7 +18,7 @@ export type Source =
   /** Wired to our own box, not to the car. */
   | { via: 'box' }
 
-export type Signal<F extends Field = Field> = F & { source: Source; /** Highest update rate, in Hz. */ hz: number }
+export type Signal<F extends Field = Field> = F & { source: Source; /** Highest update rate, in Hz: see `BEAT_HZ`. */ hz: number }
 
 export const broadcast = (frame: string, confidence: Confidence = 'documented'): Source => ({ via: 'broadcast', frame, confidence })
 /** Engine control unit (DDE). Identifiers and job names come from its workshop file, d70n47b0 (N47, E9x from 09/2008). */

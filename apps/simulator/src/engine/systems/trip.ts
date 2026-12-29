@@ -1,4 +1,5 @@
 import { bool, num } from '@e90/protocol'
+import { frictionTorque } from '../drivetrain'
 import { approach, defineSystem } from '../system'
 
 const TANK = 61
@@ -53,8 +54,7 @@ export const trip = defineSystem({
         let rate = 0
         if (get('engine.state') !== 'stopped') {
           // Burning fuel first beats the internal friction: with the injection cut, engine.torque is exactly its opposite.
-          const friction = 20 + 0.009 * rpm
-          const watts = Math.max(0, get('engine.torque') + friction) * rpm * (Math.PI / 30)
+          const watts = Math.max(0, get('engine.torque') + frictionTorque(rpm)) * rpm * (Math.PI / 30)
           rate = (watts / EFFICIENCY / JOULES_PER_LITRE) * 3600
           if (get('engine.dpfRegeneration') === 'active') rate *= REGENERATION_EXTRA
         }

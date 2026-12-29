@@ -1,4 +1,4 @@
-import type { DeviceState } from '@e90/protocol'
+import type { DeviceState, SignalValues } from '@e90/protocol'
 import type { HeadUnitAction, SimulatorMessage } from '../../src/server/control'
 import type { Send } from './connection'
 import { byId, press, setText } from './dom'
@@ -58,6 +58,8 @@ export function headUnit(send: Send) {
   const project = byId<HTMLButtonElement>('phoneProject')
   const satellites = byId('satellites')
   let state: HeadUnitState | null = null
+  /** Since the key came in: this is what lights the screen, and it stays lit until the key is out. */
+  let ignited = false
 
   const onClick = (button: HTMLElement, action: (state: HeadUnitState) => HeadUnitAction) =>
     button.addEventListener('click', () => state && send({ type: 'headUnit', action: action(state) }))
@@ -75,15 +77,16 @@ export function headUnit(send: Send) {
   onClick(satellites, now => ({ do: 'satellites', visible: !now.satellites }))
 
   return {
-    update(now: HeadUnitState, carAwake: boolean) {
+    update(now: HeadUnitState, signals: SignalValues) {
       state = now
+      const terminal = signals['power.terminal']
+      ignited = terminal === 'on' || terminal === 'cranking' || signals['engine.state'] === 'running' || (ignited && terminal !== 'off')
       const on = !!now.display?.on
       press(power, on)
       power.title = on ? 'Éteindre l’écran' : 'Allumer l’écran'
-      note.classList.toggle('off', !on)
-      if (on) setText(note, lit)
-      else if (carAwake) setText(note, 'Écran éteint. Appuyez sur le bouton à droite de l’écran pour le rallumer.')
-      else setText(note, 'Écran éteint : la voiture dort. Appuyez sur le bouton à droite ou réveillez la voiture.')
+      note.classList.toggle('off', !on || !ignited)
+      if (!ignited) setText(note, 'L’écran s’allume quand on met le contact. Plus bas : « Démarrer le moteur ».')
+      else setText(note, on ? lit : 'Écran éteint. Appuyez sur le bouton à droite de l’écran pour le rallumer.')
 
       setText(byId('music'), describeMedia(now))
       setText(play, now.media?.playing ? 'Pause' : 'Lire')

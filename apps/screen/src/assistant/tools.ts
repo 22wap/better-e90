@@ -6,19 +6,19 @@ import { usePreferences } from '../preferences/preferences'
 import { useStage } from '../stage/stage'
 import type { Music } from './music'
 import { settle } from './places'
-import { useReport } from './report'
+import { useReport, type Subject } from './report'
 
 const SEARCH_TIMEOUT_MS = 8000
 
 /**
  * - done: it is done, and this says it. Nothing more to add.
- * - tell: what the assistant needs to answer with its own words
+ * - tell: what answers the driver, read as it is on board, and with its own words by a model
  * - choices: several places, for the driver to choose
  * - close: the driver wants nothing more
  */
 export type Outcome = { done: string; detail?: string | null } | { tell: string } | { choices: Place[] } | { close: true }
 
-type Tool = Omit<AssistantTool, 'name'> & { run(args: never): Outcome | Promise<Outcome> }
+type Tool = Omit<AssistantTool, 'name'> & { /** Changes nothing once `signal` is aborted. */ run(args: never, signal: AbortSignal): Outcome | Promise<Outcome> }
 
 const object = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false })
 const oneOf = (values: readonly string[]) => ({ type: 'string', enum: values })
@@ -42,16 +42,18 @@ export function useTools({ music, spoken }: { music: Music; /** This exchange is
     return { done: `En route vers ${place.name}`, detail: place.detail }
   }
 
-  const tools: Record<string, Tool> = {
+  /** Made for each exchange: the pages have the names the driver gives them. */
+  const createTools = (): Record<string, Tool> => ({
     go_to: {
       description: 'Searches a place, an address or a business near the car and starts the guidance. Call it as soon as a destination is named.',
       parameters: object({ place: { type: 'string', description: 'The place as said, in French, with its town when given. Example: "gare de Melun"' } }),
-      async run({ place }: { place: string }) {
+      async run({ place }: { place: string }, signal) {
         const here: Point | null = position.value && [position.value.longitude, position.value.latitude]
-        const places = await navigation.find(place, here, AbortSignal.timeout(SEARCH_TIMEOUT_MS)).catch(() => null)
-        if (!places) return { tell: 'The search does not work right now.' }
+        const places = await navigation.find(place, here, AbortSignal.any([signal, AbortSignal.timeout(SEARCH_TIMEOUT_MS)])).catch(() => null)
+        signal.throwIfAborted()
+        if (!places) return { tell: 'La recherche ne marche pas pour le moment' }
         const found = settle(place, places, here)
-        if (!found) return { tell: `Nothing found for "${place}". Ask for another name or the town.` }
+        if (!found) return { tell: 'Je ne trouve pas cet endroit. Dites-le autrement, ou avec sa ville.' }
         if ('place' in found) return leaveFor(found.place)
         choices = found.choices
         return { choices }
@@ -62,7 +64,7 @@ export function useTools({ music, spoken }: { music: Music; /** This exchange is
       parameters: object({ number: { type: 'integer', minimum: 1, maximum: 3 } }),
       run({ number }: { number: number }) {
         const place = choices[number - 1]
-        return place ? leaveFor(place) : { tell: 'There is no such number on the screen.' }
+        return place ? leaveFor(place) : { tell: 'Ce numéro n’est pas à l’écran' }
       },
     },
     go_home_or_to_work: {
@@ -70,7 +72,7 @@ export function useTools({ music, spoken }: { music: Music; /** This exchange is
       parameters: object({ where: oneOf(['home', 'work']) }),
       run({ where }: { where: 'home' | 'work' }) {
         const place = preferences[where]
-        if (!place) return { tell: `The ${where} address is not set: it is done at a standstill, on the page to choose a destination.` }
+        if (!place) return { tell: `L’adresse du ${where === 'home' ? 'domicile' : 'travail'} n’est pas définie. Elle se choisit dans les réglages, page Trajets.` }
         return { ...leaveFor(place), done: where === 'home' ? 'En route vers la maison' : 'En route vers le travail' }
       },
     },
@@ -78,7 +80,7 @@ export function useTools({ music, spoken }: { music: Music; /** This exchange is
       description: 'Ends the current guidance.',
       parameters: object({}),
       run() {
-        if (!navigation.destination.value) return { tell: 'There is no guidance.' }
+        if (!navigation.destination.value) return { tell: 'Aucun guidage en cours' }
         navigation.stop()
         return { done: 'Guidage arrêté' }
       },
@@ -96,7 +98,6 @@ export function useTools({ music, spoken }: { music: Music; /** This exchange is
           preferences.avoidMotorways = avoidMotorways
           said.push(avoidMotorways ? 'sans autoroute' : 'autoroutes permises')
         }
-        if (navigation.destination.value) navigation.retry()
         return { done: `Itinéraires ${said.join(', ')}` }
       },
     },
@@ -104,7 +105,7 @@ export function useTools({ music, spoken }: { music: Music; /** This exchange is
       description: 'Plays, pauses, goes to the next or the previous track. Cannot search for a song.',
       parameters: object({ action: oneOf(['play', 'pause', 'next', 'previous']) }),
       run({ action }: { action: 'play' | 'pause' | 'next' | 'previous' }) {
-        if (!music.media.value) return { tell: 'No music source is connected.' }
+        if (!music.media.value) return { tell: 'Aucune musique : il faut connecter le téléphone' }
         if (action === 'play') music.play(spoken())
         else music[action]()
         return { done: { play: 'Musique', pause: 'Musique en pause', next: 'Morceau suivant', previous: 'Morceau précédent' }[action] }
@@ -115,10 +116,10 @@ export function useTools({ music, spoken }: { music: Music; /** This exchange is
       parameters: object({ screen: oneOf(screens()) }),
       run({ screen }: { screen: string }) {
         const index = screens().indexOf(screen)
-        if (index < 0) return { tell: 'There is no such screen.' }
+        if (index < 0) return { tell: 'Cette page n’existe pas' }
         if (index === 0) stage.goHome()
         else if (index === 1) {
-          if (stage.movement.value === 'rolling') return { tell: 'This screen only opens at a standstill, but a destination can be said now.' }
+          if (stage.movement.value === 'rolling') return { tell: 'Cette page s’ouvre à l’arrêt. En roulant, dites votre destination.' }
           stage.openPlan()
         } else {
           const { app, view } = targets.value[index - 2]!
@@ -147,21 +148,23 @@ export function useTools({ music, spoken }: { music: Music; /** This exchange is
       description:
         'The state of the car at this instant: speed, temperatures, fuel, range, consumption, doors, alerts, service, and also the current trip (arrival, distance left), the time and the music being played. Always call it before answering about any of these.',
       parameters: object({}),
-      run: () => ({ tell: report() }),
+      // A model reads it all. On board, the question says what it is about.
+      run: ({ about }: { about?: readonly Subject[] }) => ({ tell: about ? report.about(about) : report.all() }),
     },
     end: {
       description: 'Closes the assistant, when the driver says thank you, never mind or stop talking.',
       parameters: object({}),
       run: () => ({ close: true }),
     },
-  }
+  })
 
   return {
-    tools: Object.entries(tools).map(([name, { description, parameters }]) => ({ name, description, parameters })),
+    list: () => Object.entries(createTools()).map(([name, { description, parameters }]) => ({ name, description, parameters })),
+    screens,
     leaveFor,
-    async run(name: string, args: string): Promise<Outcome> {
-      const tool = tools[name]
-      return tool ? tool.run(JSON.parse(args) as never) : { tell: 'There is no such tool.' }
+    async run(name: string, args: string, signal: AbortSignal): Promise<Outcome> {
+      const tool = createTools()[name]
+      return tool ? tool.run(JSON.parse(args) as never, signal) : { tell: 'Je ne sais pas faire cela' }
     },
   }
 }

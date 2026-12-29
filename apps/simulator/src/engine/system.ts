@@ -27,7 +27,7 @@ export type SystemInstance<I extends FieldMap> = {
 }
 
 /** What parts of the car share physically and the car never publishes. */
-export type Mechanics = { drivetrain: Drivetrain }
+export type Mechanics = { drivetrain: Drivetrain; /** It gives no current any more. */ alternatorDead: boolean }
 
 /** One part of the car. It owns the signals of its domain and reads the others through `ctx.get`. */
 export type System<I extends FieldMap = FieldMap> = {

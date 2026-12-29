@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { ArrowLeft, KeyRound, ListMusic } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
-import ActionRow from '../apps/settings/controls/ActionRow.vue'
-import SettingGroup from '../apps/settings/controls/SettingGroup.vue'
-import BaseButton from '../ui/BaseButton.vue'
-import ScreenKeyboard from '../ui/ScreenKeyboard.vue'
-import { useSpotifySession, type SpotifyProblem } from './session'
+import { useSpotifySession, type SpotifyProblem } from '../../../spotify/session'
+import BaseButton from '../../../ui/BaseButton.vue'
+import ScreenKeyboard from '../../../ui/ScreenKeyboard.vue'
+import ActionRow from '../controls/ActionRow.vue'
+import SettingGroup from '../controls/SettingGroup.vue'
 
 /** How Spotify writes them. */
 const CLIENT_ID = /^[0-9a-f]{32}$/i

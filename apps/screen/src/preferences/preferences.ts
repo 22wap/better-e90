@@ -1,4 +1,5 @@
 import { reactive, watch } from 'vue'
+import type { StartPlace } from '../navigation/start-places'
 import type { Place } from '../navigation/types'
 import type { AppName } from '../stage/stage'
 
@@ -36,6 +37,8 @@ export type Preferences = {
   home: Place | null
   work: Place | null
   recentPlaces: Place[]
+  /** Counted only while home or work is missing, never sent anywhere. */
+  startPlaces: StartPlace[]
   /** Body colour of the 3D car, as a CSS colour. */
   carColour: string
   notifyOpenings: boolean
@@ -47,6 +50,8 @@ export type Preferences = {
   dangerZones: 'off' | 'zones' | 'exact'
   /** The assistant answers aloud, not only in writing. */
   assistantVoice: boolean
+  /** Where the assistant understands: `auto` is online when it can, on board otherwise. */
+  assistantEngine: 'auto' | 'onboard' | 'online'
 }
 
 export const defaultPreferences = (): Preferences => ({
@@ -58,6 +63,7 @@ export const defaultPreferences = (): Preferences => ({
   home: null,
   work: null,
   recentPlaces: [],
+  startPlaces: [],
   carColour: '#2b2e33',
   notifyOpenings: true,
   notifyAlerts: true,
@@ -75,19 +81,24 @@ export const defaultPreferences = (): Preferences => ({
   tripProposal: 'ask',
   dangerZones: 'zones',
   assistantVoice: true,
+  assistantEngine: 'auto',
 })
 
 const STORAGE_KEY = 'e90.preferences'
 
-/** Settings added after a version was saved take their default. */
-const load = (): Preferences => ({ ...defaultPreferences(), ...(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<Preferences>) })
+/** Settings and buttons added after a version was saved take their default. */
+export function readPreferences(text: string | null): Preferences {
+  const defaults = defaultPreferences()
+  const saved = JSON.parse(text ?? '{}') as Partial<Preferences>
+  return { ...defaults, ...saved, buttons: { ...defaults.buttons, ...saved.buttons } }
+}
 
 let preferences: Preferences | undefined
 
 /** One object for the whole screen, saved as it changes. */
 export function usePreferences(): Preferences {
   if (!preferences) {
-    preferences = reactive(load())
+    preferences = reactive(readPreferences(localStorage.getItem(STORAGE_KEY)))
     watch(preferences, next => localStorage.setItem(STORAGE_KEY, JSON.stringify(next)))
   }
   return preferences

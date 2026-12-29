@@ -10,5 +10,10 @@
     { "at": 12, "inputs": { "power.key": "on" } },
     { "at": 14, "inputs": { "body.beltDriver": true } },
     { "at": 16, "inputs": { "power.key": "start" } }
+  ],
+  "expects": [
+    { "at": 1, "signals": { "power.awake": false } },
+    { "at": 5, "signals": { "power.awake": true, "lights.interior": { "min": 90 } } },
+    { "at": 23, "signals": { "engine.state": "running", "engine.rpm": { "min": 700, "max": 1100 } } }
   ]
 }

@@ -7,6 +7,7 @@ import { $ } from 'bun'
 import { existsSync } from 'node:fs'
 import { mkdir, rename } from 'node:fs/promises'
 import { join } from 'node:path'
+import { get } from './download'
 import { gunzipSync } from 'node:zlib'
 import { isInArea, STREET, TOWN, type Kind } from '../apps/screen/src/navigation/engines/onboard/format'
 import { plain, telling, wordsOf } from '../apps/screen/src/navigation/engines/onboard/text'
@@ -49,7 +50,7 @@ async function download() {
     }),
   )
   const towns = join(cache, 'towns.json')
-  if (!existsSync(towns)) await Bun.write(towns, await (await fetch(TOWNS)).text())
+  if (!existsSync(towns)) await Bun.write(towns, await (await get(TOWNS)).text())
   return (await Bun.file(towns).json()) as { nom: string; code: string; mairie: { coordinates: [number, number] }; population: number }[]
 }
 

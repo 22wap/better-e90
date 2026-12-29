@@ -69,6 +69,22 @@ describe('along the route', () => {
   })
 })
 
+test('a camera the route meets again is announced when it comes, not once the first pass is over', () => {
+  const known = dangers(north)
+  const road = route([0, 0], [0, 5000], [500, 5000], [500, 0], [0, 0], [0, 5000])
+  const met = alongRoute(known, road, 'exact')
+  const lookout = createLookout()
+  const announced: number[] = []
+  for (let driven = 0, warned = false; driven < road.length; driven += 20) {
+    const from = met.map(({ danger, start, end }) => ({ danger, start: start - driven, end: end - driven }))
+    const notice = lookout.update(from, 20, driven / 20)
+    if (notice && !warned) announced.push(notice.before)
+    warned = notice !== null
+  }
+  expect(announced).toHaveLength(2)
+  for (const metres of announced) expect(metres).toBeLessThanOrEqual(500)
+})
+
 describe('without a route', () => {
   test('warned in time for the speed, until it is passed', () => {
     const [fast, ...others] = drive(dangers(north), [0, 0], [0, 6000], 25)

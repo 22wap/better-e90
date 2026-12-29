@@ -1,7 +1,8 @@
 import { readingText, unitOf } from '../apps/data/reading-text'
-import { readings, useAlerts, useClock, useDoors, useReadings, type Opening, type ReadingKey } from '../car'
+import { readings, useAlerts, useClock, useDoors, useReadings, type ReadingKey } from '../car'
 import { useNavigation } from '../navigation'
 import { formatClock, formatDistance, formatTravelTime } from '../navigation/format'
+import { openingNames } from '../notifications/openings'
 import type { Music } from './music'
 
 /** What a driver may ask about, in the words of the screen. */
@@ -30,14 +31,24 @@ const told: readonly ReadingKey[] = [
   'body.lock',
 ]
 
-const openings: Record<Opening, string> = {
-  frontLeft: 'porte conducteur',
-  frontRight: 'porte passager',
-  rearLeft: 'porte arrière gauche',
-  rearRight: 'porte arrière droite',
-  bonnet: 'capot',
-  boot: 'coffre',
-}
+/** What one question may be about, for who only wants its answer. */
+export type Subject =
+  | 'oil'
+  | 'water'
+  | 'range'
+  | 'fuel'
+  | 'consumption'
+  | 'tyres'
+  | 'service'
+  | 'battery'
+  | 'outside'
+  | 'inside'
+  | 'time'
+  | 'openings'
+  | 'alerts'
+  | 'trip'
+  | 'music'
+
 const severities = { stop: 's’arrêter dès que possible', warning: 'à surveiller', info: 'pour information' }
 
 /** The car, the trip and the music at this instant, one fact a line. */
@@ -48,12 +59,11 @@ export function useReport({ media, playing }: Music) {
   const { now } = useClock()
   const { destination, progress } = useNavigation()
 
-  const measures = () =>
-    told.map(key => {
-      const reading = readings[key]
-      const now = value(key).value
-      return `${reading.fullName} : ${now === null ? 'inconnu' : `${readingText(reading, now)} ${unitOf(reading)}`.trim()}`
-    })
+  function measure(key: ReadingKey) {
+    const reading = readings[key]
+    const now = value(key).value
+    return `${reading.fullName} : ${now === null ? 'inconnu' : `${readingText(reading, now)} ${unitOf(reading)}`.trim()}`
+  }
 
   function alerting() {
     if (!alerts.value) return 'Alertes : inconnues'
@@ -73,13 +83,30 @@ export function useReport({ media, playing }: Music) {
     return `Musique : ${title}, de ${artist || 'artiste inconnu'}${album ? `, album ${album}` : ''} (${playing.value ? 'en lecture' : 'en pause'})`
   }
 
-  return () =>
-    [
-      `Heure : ${formatClock(now.value ?? new Date())}`,
-      ...measures(),
-      `Ouvertures : ${open.value.map(name => openings[name]).join(', ') || (anyOpen.value === null ? 'inconnues' : 'tout est fermé')}`,
-      alerting(),
-      guiding(),
-      music(),
-    ].join('\n')
+  const measured =
+    (...keys: ReadingKey[]) =>
+    () =>
+      keys.map(measure).join('. ')
+  const facts: Record<Subject, () => string> = {
+    oil: measured('engine.oilTemperature'),
+    water: measured('engine.coolantTemperature'),
+    range: measured('trip.range'),
+    fuel: measured('trip.fuelLevel'),
+    consumption: measured('trip.consumptionAverage'),
+    tyres: measured('alerts.tyrePressure'),
+    service: measured('alerts.serviceOilDistance', 'alerts.serviceBrakeFrontDistance'),
+    battery: measured('power.batteryVoltage'),
+    outside: measured('environment.outsideTemperature'),
+    inside: measured('climate.cabinTemperature'),
+    time: () => `Heure : ${formatClock(now())}`,
+    openings: () => `Ouvertures : ${open.value.map(name => openingNames[name]).join(', ') || (anyOpen.value === null ? 'inconnues' : 'tout est fermé')}`,
+    alerts: alerting,
+    trip: guiding,
+    music,
+  }
+
+  return {
+    all: () => [facts.time(), ...told.map(measure), facts.openings(), facts.alerts(), facts.trip(), facts.music()].join('\n'),
+    about: (asked: readonly Subject[]) => asked.map(subject => facts[subject]()).join('. '),
+  }
 }

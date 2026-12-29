@@ -1,11 +1,16 @@
-import type { AssistantEvent, AssistantRequest, AssistantStatus } from '@e90/protocol'
+import type { AssistantEvent, AssistantRequest } from '@e90/protocol'
 import type { ServerWebSocket } from 'bun'
 import { isIP } from 'node:net'
 import { createExchange } from './exchange'
-import { checkService, type Service } from './service'
+import { describeService, type Service } from './service'
 
 const LARGEST_MESSAGE_BYTES = 32_768
 const MOST_EXCHANGES = 2
+const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
+/** Far more than a driver needs, and far less than a program gone mad would spend. */
+const MOST_AN_HOUR = 40
+const MOST_A_DAY = 150
 
 type Socket = ServerWebSocket<{ exchange?: ReturnType<typeof createExchange> }>
 
@@ -19,19 +24,37 @@ export function isFromScreen(request: Request, hosts: readonly string[]) {
   return origin !== null && URL.canParse(origin) && new URL(origin).hostname === hostname && (isLocal(hostname) || hosts.includes(hostname))
 }
 
+type RelayOptions = {
+  port: number
+  /** Where to listen: whoever reaches it spends the key. */
+  hostname: string
+  hosts: readonly string[]
+  service: Service
+}
+
 /** Keeps the key, and lends the assistant to the screen. Nothing said is written anywhere. */
-export function startRelay({ port, hosts, service }: { port: number; hosts: readonly string[]; service: Service }) {
+export function startRelay({ port, hostname, hosts, service }: RelayOptions) {
   let open = 0
+  /** When each exchange of the last day began, the oldest first. */
+  let began: number[] = []
+
+  function isAllowed() {
+    const now = performance.now()
+    began = began.filter(date => now - date < DAY_MS)
+    if (open > MOST_EXCHANGES || began.length >= MOST_A_DAY || (began.at(-MOST_AN_HOUR) ?? -Infinity) > now - HOUR_MS) return false
+    began.push(now)
+    return true
+  }
 
   return Bun.serve({
     port,
+    hostname,
     async fetch(request, server) {
       if (!isFromScreen(request, hosts)) return new Response(null, { status: 403 })
       const { pathname } = new URL(request.url)
       if (pathname === '/exchange' && server.upgrade(request, { data: {} })) return
       if (pathname !== '/status') return new Response(null, { status: 404 })
-      const status: AssistantStatus = { state: await checkService(service), model: service.model }
-      return Response.json(status, { headers: { 'access-control-allow-origin': request.headers.get('origin')! } })
+      return Response.json(await describeService(service), { headers: { 'access-control-allow-origin': request.headers.get('origin')! } })
     },
     websocket: {
       data: {} as Socket['data'],
@@ -39,7 +62,7 @@ export function startRelay({ port, hosts, service }: { port: number; hosts: read
       open(socket: Socket) {
         open++
         const event = (event: AssistantEvent) => void socket.send(JSON.stringify(event))
-        if (open > MOST_EXCHANGES) {
+        if (!isAllowed()) {
           event({ type: 'problem', problem: 'limit' })
           return socket.close()
         }

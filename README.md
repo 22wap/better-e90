@@ -27,20 +27,40 @@ Un écran de bord pour une BMW Série 3 E90 (2005-2011), fait pour un poste Andr
 
 ## Essayer
 
-Avec [Bun](https://bun.sh) :
+Avec [Bun](https://bun.sh) 1.3 ou plus, sous Linux ou macOS :
 
 ```sh
 bun install
 bun run scripts/fetch-map.ts            # carte d'Île-de-France, 121 Mo
-bun run scripts/fetch-addresses.ts      # facultatif : recherche d'adresses sans réseau
-bun run scripts/build-routes.ts         # facultatif : itinéraires sans réseau (Linux)
+bun run scripts/fetch-addresses.ts      # facultatif : adresses sans réseau, environ 400 Mo téléchargés, 16 Mo gardés
+bun run scripts/build-routes.ts         # facultatif : itinéraires sans réseau, 4 Go de mémoire, 600 Mo sur le disque
 bun run scripts/fetch-danger-zones.ts   # facultatif : zones de danger, ou avec un fichier Lufop : … <fichier.csv>
+bun run scripts/fetch-dictation.ts      # facultatif : assistant vocal sans réseau, 41 Mo
 bun run dev
 ```
 
-Le banc d'essai est sur http://localhost:5173 : l'écran en haut, et tout ce qu'il faut pour jouer la voiture autour. L'écran seul est sur http://localhost:5174.
+Le banc d'essai est sur http://localhost:5173 : l'écran en haut, et tout ce qu'il faut pour jouer la voiture autour. L'écran est noir tant que le contact n'est pas mis : cliquez sur « Démarrer le moteur ». L'écran seul est sur http://localhost:5174.
 
-L'assistant vocal demande une clé OpenAI (`OPENAI_API_KEY`), lue par un petit relais sur la machine et jamais envoyée à la page.
+Les itinéraires sans réseau demandent `curl`, `unzip` et `python3`, et n'existent pas pour les Mac Intel. Sans eux, l'écran calcule en ligne.
+
+Tout n'écoute que sur la machine elle-même. `bun run dev --lan` ouvre le banc au réseau local, et avec lui l'assistant et sa clé : à réserver à un réseau de confiance.
+
+L'assistant vocal demande une clé OpenAI (`OPENAI_API_KEY`), lue par un petit relais sur la machine et jamais envoyée à la page. Le relais s'arrête à 40 échanges par heure et 150 par jour.
+
+Sans réseau ou sans clé, il passe tout seul à bord, avec moins de vocabulaire : destinations, musique, pages, valeurs de la voiture. Le choix se fait dans Réglages, Musique et voix. Le micro ne marche que sur `localhost` : le navigateur le cache aux pages ouvertes par une autre adresse sans HTTPS.
+
+## Mesurer
+
+```sh
+bun run bench avant                                # tout le trajet, dans un Chromium au processeur ralenti 4 fois
+bun run bench apres --against avant                # la même chose après un changement, comparée
+bun run bench apres --phases guidée,passage        # quelques phases seulement
+bun run bench --compare avant,apres                # le tableau, sans rien mesurer
+```
+
+Autres options (`--passes`, `--code <commit>`) en tête de [bench.ts](apps/screen/bench/bench.ts). Sans carte graphique, ce banc compte le travail demandé ; il ne dit pas la vraie fluidité.
+
+Pour elle, ouvrez l'écran construit avec `?essai` sur le poste, voiture arrêtée : il joue seul un trajet enregistré pendant deux minutes, sans simulateur ni boîtier, puis affiche les images par seconde de chaque étape, le démarrage, la mémoire et la puce graphique. Vos réglages ne sont pas touchés.
 
 ## Comment c'est fait
 
@@ -55,6 +75,6 @@ L'écran ne connaît que le protocole : il ne sait pas que la voiture est simul�
 
 ## Données et marques
 
-Carte, adresses et routes : © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), tuiles [Protomaps](https://protomaps.com), [Base Adresse Nationale](https://adresse.data.gouv.fr). Itinéraires : [Valhalla](https://github.com/valhalla/valhalla). Zones de danger : ministère de l'Intérieur (Licence Ouverte 2.0) ou Lufop (ODbL).
+Carte, lieux et routes : © contributeurs [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), tuiles [Protomaps](https://protomaps.com). Adresses : [Base Adresse Nationale](https://adresse.data.gouv.fr) (Licence Ouverte 2.0). Itinéraires : [Valhalla](https://github.com/valhalla/valhalla). Zones de danger : ministère de l'Intérieur (Licence Ouverte 2.0) ou Lufop (ODbL). Dictée à bord : [TinyASR](https://github.com/dkaraush/tinyasr) et son modèle (Apache 2.0), appris surtout sur [YODAS](https://huggingface.co/datasets/espnet/yodas3) (CC BY 3.0), avec [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
 
 Projet personnel, sans aucun lien avec BMW, Apple, Google ni Spotify, dont les noms et logos appartiennent à leurs propriétaires.

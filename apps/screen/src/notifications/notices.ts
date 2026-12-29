@@ -1,12 +1,12 @@
 import type { CheckControlSeverity } from '@e90/protocol'
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
-import { useDoors, useIgnition, useWindows, type WindowName } from '../car'
+import { useIgnition, useWindows, type WindowName } from '../car'
 import { useBluetooth, useDevice, useMedia } from '../device'
 import { useNavigation } from '../navigation'
 import { usePreferences } from '../preferences/preferences'
 import { useStage } from '../stage/stage'
 import { useCountedAlerts } from './alerts'
-import { describeOpen, openingNames, windowNames } from './openings'
+import { describeOpen, openingNames, useOpenings, windowNames } from './openings'
 import { createQueue, type Notice } from './queue'
 import { useTelltales, type Telltale } from './telltales'
 
@@ -37,7 +37,7 @@ function useWindowNotice() {
 function useStandingNotices(telltales: Ref<readonly Telltale[]>, telltalesShown: Ref<boolean>) {
   const preferences = usePreferences()
   const { movement } = useStage()
-  const { open } = useDoors()
+  const open = useOpenings()
   const window = useWindowNotice()
   const alerts = useCountedAlerts()
 

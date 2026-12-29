@@ -1,7 +1,8 @@
 import { ACESFilmicToneMapping, MathUtils, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three'
 import { LOGO_RADIUS } from '../stage/boot'
-import type { Layout } from '../stage/layouts'
-import { createCarLayer } from './car-layer'
+import { layouts, type Layout } from '../stage/layouts'
+import { createCarLayer, type CarLayer } from './car-layer'
+import { pause } from './pause'
 import type { SceneState } from './state'
 import { createWorldLayer } from './world-layer'
 
@@ -19,10 +20,13 @@ const ELEVATION = { min: 0.05, max: 1.2 }
 const PATIENCE_MS = 8000
 /** Per second, when it glides back. */
 const RETURN_RATE = 2.2
+/** Out of sight for this long, the car gives back the memory of its pictures, the largest part by far. The rest is kept: it is slow to rebuild. */
+const RELEASE_MS = 10_000
 
 /** Owns the renderer and the camera. Draws only while something moves and shows: the head unit's GPU is a small one. */
-export function createCarScene(canvas: HTMLCanvasElement, onReady: () => void) {
+export function createCarScene(canvas: HTMLCanvasElement) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
+  renderer.debug.checkShaderErrors = import.meta.env.DEV
   renderer.setPixelRatio(1)
   renderer.setSize(WIDTH, HEIGHT, false)
   renderer.toneMapping = ACESFilmicToneMapping
@@ -30,9 +34,9 @@ export function createCarScene(canvas: HTMLCanvasElement, onReady: () => void) {
   const scene = new Scene()
   const camera = new PerspectiveCamera(FIELD_OF_VIEW, WIDTH / HEIGHT, 0.1, 200)
   const world = createWorldLayer()
-  const car = createCarLayer()
-  const layers = [world, car]
-  layers.forEach(layer => scene.add(layer.object))
+  scene.add(world.object)
+  let car: CarLayer
+  const leaving = new AbortController()
 
   const target = new Vector3()
   /** What a finger added to the angles of the stage. */
@@ -41,8 +45,11 @@ export function createCarScene(canvas: HTMLCanvasElement, onReady: () => void) {
   let patience = 0
   let layout: Readonly<Layout>
   let state: SceneState
+  let colour = ''
   let resting = false
   let ready = false
+  let visible = false
+  let releasing = 0
   let frame = 0
   let last = 0
 
@@ -80,17 +87,49 @@ export function createCarScene(canvas: HTMLCanvasElement, onReady: () => void) {
   function draw(now: number) {
     frame = 0
     const dt = Math.min(MAX_DT, last ? (now - last) / 1000 : 0)
-    let moving = glideBack(dt)
-    for (const layer of layers) moving = layer.update(state, dt) || moving
+    const gliding = glideBack(dt)
+    const flowing = world.update(state, dt)
+    const moving = car.update(state, dt) || flowing || gliding
+    if (canvas.width !== WIDTH) renderer.setSize(WIDTH, HEIGHT, false)
     aim()
     renderer.render(scene, camera)
     canvas.style.opacity = String(layout.carOpacity)
+    canvas.style.visibility = 'visible'
     last = moving ? now : 0
     if (moving) wake()
   }
 
   function wake() {
-    if (ready && !resting && layout.carOpacity > 0) frame ||= requestAnimationFrame(draw)
+    if (visible) frame ||= requestAnimationFrame(draw)
+  }
+
+  function hide() {
+    cancelAnimationFrame(frame)
+    frame = 0
+    last = 0
+    // Even fully transparent, a picture of this size would still be blended over the map.
+    canvas.style.visibility = 'hidden'
+    releasing = window.setTimeout(() => renderer.setSize(1, 1, false), RELEASE_MS)
+  }
+
+  /** To call when what decides whether the car can be seen has changed. */
+  function look() {
+    const now = ready && !resting && layout.carOpacity > 0
+    if (now !== visible) {
+      visible = now
+      clearTimeout(releasing)
+      if (!visible) hide()
+    }
+    wake()
+  }
+
+  /** The graphics card works behind the back of the page: waits until it has drawn everything it was asked. */
+  async function drawn() {
+    const gl = renderer.getContext() as WebGL2RenderingContext
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+    gl.flush()
+    while (fence && gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) await pause()
+    gl.deleteSync(fence)
   }
 
   /** Back to the place of the stage, the short way round. */
@@ -101,18 +140,33 @@ export function createCarScene(canvas: HTMLCanvasElement, onReady: () => void) {
     wake()
   }
 
+  // The memory of the graphics card is lost now and then, when the system runs short: three.js sends everything again, at the next picture.
+  canvas.addEventListener('webglcontextrestored', wake)
+
   return {
-    /** Prepares every shader, even of what does not show yet, then a first picture: nothing will stutter once the car is there. */
+    /** Builds the car and prepares every shader, even of what does not show yet: nothing will stutter once the car is there. */
     async start(first: SceneState, place: Readonly<Layout>) {
       state = first
       layout = place
-      for (const layer of layers) layer.update(state, 0)
-      aim()
+      const built = await createCarLayer(leaving.signal)
+      if (leaving.signal.aborted) return built.dispose()
+      car = built
+      scene.add(car.object)
+      await pause()
       await renderer.compileAsync(scene, camera)
+      await pause()
+      // Before the first update, rain, halos and the rest are not hidden yet: this picture, never seen, sends all of it to the graphics card.
+      const now = layout
+      layout = layouts.showroom
+      aim()
       renderer.render(scene, camera)
+      layout = now
+      await drawn()
+      if (leaving.signal.aborted) return car.dispose()
+      car.paint(colour)
       ready = true
-      wake()
-      onReady()
+      hide()
+      look()
     },
     set(next: SceneState) {
       state = next
@@ -120,19 +174,16 @@ export function createCarScene(canvas: HTMLCanvasElement, onReady: () => void) {
     },
     place(next: Readonly<Layout>) {
       layout = next
-      if (next.carOpacity === 0) canvas.style.opacity = '0'
-      wake()
+      look()
     },
     /** While something hides the car. */
     rest(hidden: boolean) {
       resting = hidden
-      if (hidden) {
-        cancelAnimationFrame(frame)
-        frame = 0
-        last = 0
-      } else wake()
+      look()
     },
-    paint(colour: string) {
+    paint(next: string) {
+      colour = next
+      if (!ready) return
       car.paint(colour)
       wake()
     },
@@ -151,9 +202,13 @@ export function createCarScene(canvas: HTMLCanvasElement, onReady: () => void) {
     },
     recentre,
     dispose() {
+      leaving.abort()
       clearTimeout(patience)
+      clearTimeout(releasing)
       cancelAnimationFrame(frame)
-      layers.forEach(layer => layer.dispose())
+      visible = false
+      world.dispose()
+      if (ready) car.dispose()
       renderer.dispose()
     },
   }

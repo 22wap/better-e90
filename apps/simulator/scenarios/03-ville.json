@@ -24,5 +24,11 @@
     { "at": 87, "over": 2, "inputs": { "drive.steering": 0 } },
     { "at": 91, "inputs": { "lights.indicatorLever": "off", "drive.targetSpeed": 40 } },
     { "at": 100, "inputs": { "drive.targetSpeed": 0 } }
+  ],
+  "expects": [
+    { "at": 30, "signals": { "lights.indicator": "left" } },
+    { "at": 60, "signals": { "engine.state": "stopped", "engine.stopStartActive": true } },
+    { "at": 72, "signals": { "engine.state": "running", "drive.speed": { "min": 15 } } },
+    { "at": 112, "signals": { "engine.stopStartActive": true } }
   ]
 }

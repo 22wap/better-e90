@@ -23,5 +23,9 @@
     { "at": 75.5, "over": 1, "inputs": { "drive.steering": 0 } },
     { "at": 77, "inputs": { "lights.indicatorLever": "off" } },
     { "at": 82, "inputs": { "drive.targetSpeed": 110 } }
+  ],
+  "expects": [
+    { "at": 50, "signals": { "drive.speed": { "min": 127, "max": 133 }, "drive.gear": "6" } },
+    { "at": 56, "signals": { "lights.indicator": "left", "drive.accelerationLat": { "min": 0.2 } } }
   ]
 }

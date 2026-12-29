@@ -1,4 +1,4 @@
-import type { Maneuver, Route, RouteEngine, SpeedLimit, Step } from '../types'
+import type { Maneuver, Route, RouteEngine, Step } from '../types'
 import { decodePolyline } from './polyline'
 
 /** Degrees around the heading of the car in which the road may start. */
@@ -10,8 +10,6 @@ export type ValhallaServer = {
   headers?: Record<string, string>
   /** Metres to the closest road beyond which a place is not on its map. */
   reach?: number
-  /** Takes a second request. */
-  speedLimits: boolean
 }
 
 type SignElement = { text: string }
@@ -29,8 +27,6 @@ type ValhallaManeuver = {
   begin_shape_index: number
 }
 export type ValhallaAnswer = { trip: { summary: { length: number; time: number }; legs: [{ shape: string; maneuvers: ValhallaManeuver[] }] } }
-/** Without a known limit, the number is absent, or `unlimited` on some German motorways. */
-export type EdgesAnswer = { edges: { begin_shape_index: number; speed_limit?: number | 'unlimited' }[] }
 
 /** The road only changes its name. */
 const BECOMES = 7
@@ -53,7 +49,7 @@ function roadOf({ street_names, sign }: ValhallaManeuver): string | null {
   return parts.filter(Boolean).join(' · ') || null
 }
 
-export function readRoute({ trip }: ValhallaAnswer): Omit<Route, 'speedLimits'> {
+export function readRoute({ trip }: ValhallaAnswer): Route {
   const leg = trip.legs[0]
   const steps: Step[] = []
   let entered = 0
@@ -87,53 +83,25 @@ export function readRoute({ trip }: ValhallaAnswer): Omit<Route, 'speedLimits'> 
   return { points: decodePolyline(leg.shape), distance: trip.summary.length * 1000, duration: trip.summary.time, steps }
 }
 
-/** One entry each time the limit changes. */
-export function readSpeedLimits({ edges }: EdgesAnswer): SpeedLimit[] {
-  const limits: SpeedLimit[] = []
-  for (const { begin_shape_index: at, speed_limit } of edges) {
-    const limit = typeof speed_limit === 'number' ? speed_limit : null
-    if (limits.at(-1)?.limit !== limit) limits.push({ at, limit })
-  }
-  return limits
-}
-
-export function valhalla({ address, timeoutMs, headers, reach, speedLimits }: ValhallaServer): RouteEngine {
-  async function ask<Answer>(action: string, body: object, signal: AbortSignal) {
-    const response = await fetch(`${address}/${action}`, { method: 'POST', headers, body: JSON.stringify(body), signal })
-    if (!response.ok) throw new Error(`No ${action}: ${response.status}`)
-    return (await response.json()) as Answer
-  }
-
+export function valhalla({ address, timeoutMs, headers, reach }: ValhallaServer): RouteEngine {
   return {
     async route([lon, lat], heading, to, { avoidTolls, avoidMotorways }, cancelled) {
-      const signal = AbortSignal.any([cancelled, AbortSignal.timeout(timeoutMs)])
       const direction = heading === null ? {} : { heading: Math.round(heading) % 360, heading_tolerance: HEADING_TOLERANCE }
-      const answer = await ask<ValhallaAnswer>(
-        'route',
-        {
-          locations: [
-            { lon, lat, search_cutoff: reach, ...direction },
-            { lon: to[0], lat: to[1], search_cutoff: reach },
-          ],
-          costing: 'auto',
-          costing_options: { auto: { use_tolls: avoidTolls ? 0 : 1, use_highways: avoidMotorways ? 0 : 1 } },
-          language: 'fr-FR',
-          units: 'kilometers',
-          shape_format: 'polyline6',
-        },
-        signal,
-      )
-      const limits = async () => {
-        const request = {
-          encoded_polyline: answer.trip.legs[0].shape,
-          costing: 'auto',
-          shape_match: 'edge_walk',
-          filters: { action: 'include', attributes: ['edge.speed_limit', 'edge.begin_shape_index'] },
-        }
-        return readSpeedLimits(await ask<EdgesAnswer>('trace_attributes', request, signal))
+      const question = {
+        locations: [
+          { lon, lat, search_cutoff: reach, ...direction },
+          { lon: to[0], lat: to[1], search_cutoff: reach },
+        ],
+        costing: 'auto',
+        costing_options: { auto: { use_tolls: avoidTolls ? 0 : 1, use_highways: avoidMotorways ? 0 : 1 } },
+        language: 'fr-FR',
+        units: 'kilometers',
+        shape_format: 'polyline6',
       }
-      // A road is worth having without them.
-      return { ...readRoute(answer), speedLimits: speedLimits ? await limits().catch(() => []) : [] }
+      const signal = AbortSignal.any([cancelled, AbortSignal.timeout(timeoutMs)])
+      const response = await fetch(`${address}/route`, { method: 'POST', headers, body: JSON.stringify(question), signal })
+      if (!response.ok) throw new Error(`No route: ${response.status}`)
+      return readRoute((await response.json()) as ValhallaAnswer)
     },
   }
 }

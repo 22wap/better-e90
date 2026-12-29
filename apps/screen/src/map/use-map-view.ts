@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
+import { computed, getCurrentScope, onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
 import { useDangers } from '../danger'
 import { usePosition } from '../device'
 import { useNavigation, type Point } from '../navigation'
@@ -8,6 +8,7 @@ import { useStage } from '../stage/stage'
 import { createCameraMan, drivingZoom, fit, shift, steadyZoom, type Camera } from './camera'
 import { HAND_SLACK, useMapControl } from './map-control'
 import type { MapScene, Names } from './map-scene'
+import { createRhythm } from './rhythm'
 import { createRouteLine } from './route-line'
 import { createTracker, offset, type Fix, type Pose } from './tracker'
 
@@ -27,10 +28,8 @@ const NORTH_FOCUS_Y = 380
 const COVERED_FOCUS_Y = 120
 /** Metres a parked car may seem to move by without the still picture following. */
 const RESTING_SLACK = 25
-/** Pixels under which a new picture would not be seen, and over which each one counts. Between the two, one frame in two is enough. */
-const VISIBLE_SHIFT = 0.5
-const FAST_SHIFT = 2.5
-const CALM_PERIOD_MS = 30
+/** Pixels: under a hand, only the marker moves, as gently as the car. */
+const CALM_SHIFT = 1
 const MAX_DT = 0.1
 const KMH = 3.6
 /** Metres of road marked before and after the next manoeuvre. */
@@ -69,22 +68,22 @@ export function useMapView(
     return place.value && position.value && [[position.value.longitude, position.value.latitude], place.value]
   })
   const whole = computed(() => ends.value && fit(ends.value, planning.value ? PLAN_FRAME : DRIVE_FRAME, OVERVIEW_ZOOM))
-  const names = computed((): Names => {
-    if (resting.value) return 'none'
-    return navigation.destination.value && control.view.value === 'follow' && !planning.value ? 'few' : 'all'
-  })
+  const names = computed((): Names => (navigation.destination.value && control.view.value === 'follow' && !planning.value ? 'few' : 'all'))
   const next = computed(() => navigation.progress.value?.next ?? null)
 
   const tracker = createTracker()
   const cameraMan = createCameraMan()
+  const rhythm = createRhythm()
+  const scope = getCurrentScope()!
   let scene: MapScene | null = null
   let loading = false
   let disposed = false
+  /** The first complete picture is there. */
+  let complete = false
   let followed: Fix | null = null
   let pose: Pose | null = null
   let zoom: number | null = null
   let drawn: Camera | null = null
-  let drawnAt = 0
   let drawnLine: typeof line.value = null
   let drivenStale = true
   let frame = 0
@@ -94,10 +93,13 @@ export function useMapView(
   let holding: { x: number; y: number; timer?: ReturnType<typeof setTimeout> } | null = null
   let returning: ReturnType<typeof setTimeout> | undefined
 
-  const seconds = () => performance.now() / 1000
+  /** The map goes where it is led, unless a hand has it. */
+  const led = () => control.view.value !== 'free' && fingers.size === 0
 
   function wake() {
-    if (scene && active.value) frame ||= requestAnimationFrame(step)
+    if (!scene || !active.value) return
+    if (led()) scene.hold(true)
+    frame ||= requestAnimationFrame(step)
   }
 
   function target(): Camera {
@@ -122,26 +124,22 @@ export function useMapView(
     return { focusX, focusY: preferences.mapOrientation === 'north' ? Math.min(focusY, NORTH_FOCUS_Y) : focusY }
   }
 
+  /** `now`: when the frame began, the same instant for all that moves on the screen. */
   function step(now: number) {
     frame = 0
-    if (!scene || !active.value) return
+    if (!scene) return
     const dt = Math.min(MAX_DT, last ? (now - last) / 1000 : 0)
-    pose = tracker.at(seconds())
-    const led = control.view.value !== 'free' && fingers.size === 0
-    if (led) {
-      const view = cameraMan.step(target(), dt)
-      const moved = drawn ? shift(drawn, view) : Infinity
-      const due = moved > FAST_SHIFT || (moved > VISIBLE_SHIFT && now - drawnAt > CALM_PERIOD_MS)
-      const arrived = moved > 0 && cameraMan.settled && !pose?.moving
-      if (due || arrived) {
-        scene.look(view)
-        drawn = view
-        drawnAt = now
-      }
-    }
+    pose = tracker.at(now / 1000)
+    const view = led() ? cameraMan.step(target(), dt) : null
+    const moving = pose?.moving || (view !== null && (stage.moving.value || !cameraMan.settled))
+    const moved = !view ? CALM_SHIFT : drawn ? shift(drawn, view) : Infinity
     if (drivenStale) drawDriven()
-    placeMarker()
-    const moving = pose?.moving || (led && !cameraMan.settled)
+    if (rhythm.due(now, moved) || (!moving && moved > 0)) {
+      if (view) scene.look(view)
+      else placeMarker()
+      drawn = view
+    }
+    scene.hold(active.value ? moving && view !== null : complete)
     last = moving ? now : 0
     if (moving) wake()
   }
@@ -149,13 +147,13 @@ export function useMapView(
   function drawDriven() {
     drivenStale = false
     const progress = navigation.progress.value
-    if (line.value) scene!.setDriven(progress ? line.value.driven(progress.next.at, progress.nextDistance) : 0)
+    if (line.value) scene!.setDriven(progress ? line.value.driven(progress.next.at, progress.nextDistance) : 0, control.zoom.value > 0)
   }
 
   function placeMarker() {
     if (!scene || !pose || !marker.value || !horizon.value) return
     const { x, y } = scene.onScreen([pose.longitude, pose.latitude])
-    const { bearing, pitch } = scene.camera(x, y)
+    const { bearing, pitch } = scene.angles()
     const place = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
     const turned = `rotateZ(${((pose.heading ?? 0) - bearing).toFixed(1)}deg)`
     marker.value.style.transform = `${place} rotateX(${pitch.toFixed(1)}deg) ${turned}`
@@ -176,24 +174,38 @@ export function useMapView(
     if (control.touches.value && stage.mode.value === 'drive') returning = setTimeout(control.follow, BACK_TO_CAR_MS)
   }
 
+  /** Even in the dark: when the light comes, the map must be there. Only the size of its place is needed. */
   async function load() {
-    if (loading || !active.value) return
+    if (loading || !container.value!.clientWidth) return
     loading = true
+    const first = () => {
+      pose = tracker.at(performance.now() / 1000)
+      return target()
+    }
     // Megabytes of map engine: they must not hold back the first picture of the screen.
-    const { createMapScene } = await import('./map-scene')
-    const created = await createMapScene(container.value!, target(), {
-      drawn: placeMarker,
-      handled: control.release,
-    })
+    const created = await import('./map-scene')
+      .then(({ createMapScene }) => createMapScene(container.value!, first, { ready, drawn: placeMarker, handled: control.release }))
+      .catch((error: unknown) => {
+        stage.mapReady()
+        throw error
+      })
     if (disposed) return created.dispose()
     scene = created
-    watch([line, () => next.value?.at], drawRoute, { immediate: true })
-    watch([place, control.picked], drawPins, { immediate: true })
-    watch(names, scene.setNames, { immediate: true })
-    watch(dangers, scene.setDangers, { immediate: true })
-    watch(resting, on => scene!.showDangers(!on), { immediate: true })
+    scope.run(() => {
+      watch([line, () => next.value?.at], drawRoute, { immediate: true })
+      watch([place, control.picked], drawPins, { immediate: true })
+      watch(names, created.setNames, { immediate: true })
+      watch(dangers, created.setDangers, { immediate: true })
+      watch(resting, on => created.dress(!on), { immediate: true })
+    })
     cameraMan.cut()
     wake()
+  }
+
+  function ready() {
+    complete = true
+    stage.mapReady()
+    if (!active.value) scene?.hold(true)
   }
 
   function drawRoute() {
@@ -218,8 +230,12 @@ export function useMapView(
         if (Math.hypot(east, north) < RESTING_SLACK) return
       }
       followed = resting.value ? { ...fix, speed: 0 } : fix
-      tracker.update(followed, seconds())
-      if (first) cameraMan.cut()
+      tracker.update(followed, performance.now() / 1000)
+      if (first) {
+        cameraMan.cut()
+        // In the dark, what is needed there is fetched all the same.
+        if (!active.value) step(performance.now())
+      }
       wake()
     },
     { immediate: true },
@@ -227,6 +243,9 @@ export function useMapView(
   watch(stage.mode, () => {
     control.follow()
     wake()
+  })
+  watch([planning, place], ([on, chosen]) => {
+    if (on) chosen ? control.overview() : control.follow()
   })
   watch([control.view, planning, control.covered], leave)
   watch([route, place], () => {
@@ -236,6 +255,7 @@ export function useMapView(
   })
   watch(control.touches, planReturn)
   watch(control.zoom, (steps, before) => {
+    drivenStale = true
     if (control.view.value === 'follow') return wake()
     control.release()
     scene?.zoomBy(steps - before)
@@ -249,12 +269,20 @@ export function useMapView(
     const { bearing, pitch } = turned()
     scene?.turn(bearing, pitch)
   })
-  watch(active, on => {
-    if (!on) return
-    cameraMan.cut()
-    void load()
-    wake()
-  })
+  watch(
+    active,
+    on => {
+      if (!on) {
+        cancelAnimationFrame(frame)
+        frame = 0
+        return scene?.hold(complete)
+      }
+      cameraMan.cut()
+      void load()
+      wake()
+    },
+    { flush: 'post' },
+  )
 
   onMounted(() => {
     stage.onLayout(wake)
@@ -301,7 +329,7 @@ export function useMapView(
       release()
       if (!fingers.delete(event.pointerId) || fingers.size) return
       if (control.view.value !== 'free') leave()
-      if (!held || event.type !== 'pointerup' || stage.phase.value !== 'home') return
+      if (!held || event.type !== 'pointerup' || stage.phase.value === 'off') return
       if (stage.mode.value === 'drive') control.touch()
       else if (beside.value && showsMap(stage.layout, held.x, held.y)) stage.openPlan()
     },

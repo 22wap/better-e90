@@ -1,4 +1,5 @@
 import { Group, Mesh, Vector3, type Object3D } from 'three'
+import { pause } from '../../pause'
 import type { Corner } from '../../state'
 import { hinged, travel, X, Y, Z, type CarRig, type Glow, type Mover } from '../rig'
 import { buildCabin } from './cabin'
@@ -33,13 +34,16 @@ function buildWiper(materials: Materials, from: number, to: number): Mover {
 const across = (point: Vector3) => new Vector3(-point.x, point.y, point.z)
 
 /** The E90 built in code, for as long as no real model is there. */
-export function createPlaceholder(): CarRig {
+export async function createPlaceholder(): Promise<CarRig> {
   const materials = createMaterials()
   const kit = createKit(materials)
   const pair = paired(kit)
+  await pause()
   buildShell(kit, pair)
+  await pause()
   buildCabin(kit, pair)
   buildCompartments(kit, pair)
+  await pause()
   const front = buildFront(kit, pair, materials)
   const rear = buildRear(kit, pair, materials)
   const repeater = block([0.006, 0.026, 0.07], skin(sAtZ(1.02), 0.68, new Vector3()).toArray(), 0.003)
@@ -49,8 +53,10 @@ export function createPlaceholder(): CarRig {
   ] as const)
     for (const piece of [front.blinker, rear.blinker, repeater]) kit.lamp(lamp, isRight ? mirrored(piece) : piece)
 
+  await pause()
   const body = kit.build()
   const root = new Group().add(body)
+  await pause()
   const bonnet = buildBonnet(materials).group
   const boot = buildBoot(materials)
   body.add(bonnet, boot.group)
@@ -64,10 +70,13 @@ export function createPlaceholder(): CarRig {
   body.add(frontPlate)
   boot.group.add(rearPlate)
 
+  await pause()
   const [frontLeft, frontRight] = buildDoors(materials, 'front')
+  await pause()
   const [rearLeft, rearRight] = buildDoors(materials, 'rear')
   const doors = { frontLeft: frontLeft!, frontRight: frontRight!, rearLeft: rearLeft!, rearRight: rearRight! }
   const swing = (node: Object3D, axis: Vector3, angle: number, isRight = false) => hinged(node, axis, isRight ? -angle : angle)
+  await pause()
   const wheel = buildWheels(materials)
   const perCorner = <T>(build: (corner: Corner, isRight: boolean, isFront: boolean) => T): Record<Corner, T> => ({
     frontLeft: build('frontLeft', false, true),

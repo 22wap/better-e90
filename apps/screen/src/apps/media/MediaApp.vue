@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { AudioLines, BatteryFull, BatteryLow, BatteryMedium, Bluetooth } from 'lucide-vue-next'
 import { computed, watch } from 'vue'
-import { useBluetooth, useMedia } from '../../device'
+import { useBluetooth, useElapsed, useMedia } from '../../device'
 import { useSpotify } from '../../spotify/spotify'
 import { useStage } from '../../stage/stage'
 import { formatNumber } from '../../ui/format'
+import SegmentedChoice from '../../ui/SegmentedChoice.vue'
 import { useAction } from '../../ui/use-action'
-import SegmentedChoice from '../settings/controls/SegmentedChoice.vue'
 import CoverArt from './CoverArt.vue'
 import LibraryView from './LibraryView.vue'
 import NothingPlaying from './NothingPlaying.vue'
@@ -19,7 +19,8 @@ import { mediaViews, type MediaView } from './views'
 
 const pages = mediaViews.map(({ view, label }) => ({ value: view, label }))
 
-const { media, elapsed, playing, track, toggle, next, previous, seek } = useMedia()
+const { media, playing, track, toggle, next, previous, seek } = useMedia()
+const elapsed = useElapsed()
 const { bluetooth } = useBluetooth()
 const { active: spotify } = useSpotify()
 const { views, open } = useStage()

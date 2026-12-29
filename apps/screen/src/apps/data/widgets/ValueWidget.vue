@@ -13,11 +13,13 @@ const value = useReadings().value(reading.key)
 const { width, height } = innerSize(widget)
 const size = fittingSize(longestText(reading), width - (unit ? 14 + unit.length * 12 : 0), Math.min(150, (height - 26) * 0.76))
 const text = computed(() => readingText(reading, value.value))
+const care = computed(() => needsCare(reading, value.value))
+const known = computed(() => value.value !== null)
 </script>
 
 <template>
-  <p class="figure" :class="{ care: needsCare(reading, value) }" :style="{ fontSize: `${size}px` }">
-    {{ text }}<small v-if="unit && value !== null">{{ unit }}</small>
+  <p class="figure" :class="{ care }" :style="{ fontSize: `${size}px` }">
+    {{ text }}<small v-if="unit && known">{{ unit }}</small>
   </p>
 </template>
 

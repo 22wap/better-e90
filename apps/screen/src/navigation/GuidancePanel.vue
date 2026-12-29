@@ -5,39 +5,54 @@ import { useNavigation } from '.'
 import { distanceBefore, formatClock, formatDistance, formatTravelTime } from './format'
 import ManeuverIcon from './ManeuverIcon.vue'
 
-const { status, destination, progress, retry } = useNavigation()
+const { status, doubt, destination, progress, retry } = useNavigation()
 
+// Positions come several times a second, these texts change much less often: each one is compared before anything is redrawn.
 const before = computed(() => progress.value && distanceBefore(progress.value.nextDistance))
-const heading = computed(() => {
-  const next = progress.value?.next
-  return next?.maneuver === 'arrive' ? destination.value?.name : (next?.road ?? next?.instruction)
+const beforeValue = computed(() => before.value?.value)
+const beforeUnit = computed(() => before.value?.unit)
+/** In the place of the distance. */
+const instead = computed(() => {
+  if (doubt.value) return doubt.value === 'offRoad' ? 'Recalcul' : 'Position perdue'
+  return beforeValue.value ? null : 'maintenant'
+})
+const next = computed(() => progress.value?.next)
+const then = computed(() => progress.value?.then)
+const arrival = computed(() => progress.value && formatClock(progress.value.arrival))
+const duration = computed(() => progress.value && formatTravelTime(progress.value.duration))
+const distance = computed(() => progress.value && formatDistance(progress.value.distance))
+const heading = computed(() => (next.value?.maneuver === 'arrive' ? destination.value?.name : (next.value?.road ?? next.value?.instruction)))
+const notice = computed(() => {
+  if (status.value === 'arrived') return 'Vous êtes arrivé'
+  if (status.value === 'failed') return 'Pas d’itinéraire'
+  return doubt.value === 'noPosition' ? 'En attente de la position' : 'Calcul de l’itinéraire'
 })
 </script>
 
 <!-- 560 x 232, the same on the home and in the map. -->
 <template>
   <section v-if="destination" class="guidance">
-    <template v-if="status === 'arrived' || status === 'failed' || !progress">
+    <template v-if="status === 'arrived' || status === 'failed' || !next">
       <div class="notice">
-        <p class="state">{{ status === 'arrived' ? 'Vous êtes arrivé' : status === 'failed' ? 'Pas d’itinéraire' : 'Calcul de l’itinéraire' }}</p>
+        <p class="state">{{ notice }}</p>
         <p class="road">{{ destination.name }}</p>
       </div>
       <BaseButton v-if="status === 'failed'" class="retry" label="Réessayer" @click="retry" />
     </template>
     <template v-else>
       <div class="next">
-        <ManeuverIcon class="arrow" :step="progress.next" />
+        <ManeuverIcon class="arrow" :step="next" />
         <div class="words">
-          <p v-if="before" class="distance">{{ before.value }}<span class="unit">{{ before.unit }}</span></p>
-          <p v-else class="distance now">maintenant</p>
+          <p v-if="instead" class="distance now">{{ instead }}</p>
+          <p v-else class="distance">{{ beforeValue }}<span class="unit">{{ beforeUnit }}</span></p>
           <p class="road">{{ heading }}</p>
         </div>
-        <p v-if="progress.then" class="then">puis<ManeuverIcon class="small" :step="progress.then" small /></p>
+        <p v-if="then" class="then">puis<ManeuverIcon class="small" :step="then" small /></p>
       </div>
       <p class="summary">
-        <span class="arrival">{{ formatClock(progress.arrival) }}</span>
-        <span>{{ formatTravelTime(progress.duration) }}</span>
-        <span>{{ formatDistance(progress.distance) }}</span>
+        <span class="arrival">{{ arrival }}</span>
+        <span>{{ duration }}</span>
+        <span>{{ distance }}</span>
       </p>
     </template>
   </section>

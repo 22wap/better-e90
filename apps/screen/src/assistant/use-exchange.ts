@@ -1,13 +1,13 @@
-import type { AssistantCall, AssistantEvent } from '@e90/protocol'
+import type { AssistantCall } from '@e90/protocol'
 import { computed, onScopeDispose, readonly, ref, shallowRef, watch } from 'vue'
-import { useDisplay } from '../device'
 import type { Place } from '../navigation'
 import { usePreferences } from '../preferences/preferences'
 import { useStage } from '../stage/stage'
-import { openRelay, type Problem, type Relay } from './relay'
+import { openConnection } from './connection'
+import { needsAnswer, type Line, type LineEvent, type Problem } from './line'
 import { createSound } from './sound'
 import { useMusic } from './music'
-import { instructions, useTools, type Outcome } from './tools'
+import { instructions, useTools } from './tools'
 
 /** answered: the answer stays to be read. choosing: several places to pick from. writing: the keyboard is up. */
 export type Phase = 'listening' | 'thinking' | 'speaking' | 'answered' | 'choosing' | 'done' | 'problem' | 'writing'
@@ -26,15 +26,17 @@ const problems: Record<Problem | 'noMicrophone', readonly [title: string, detail
   offline: ['Pas de connexion', 'L’assistant a besoin d’internet'],
   refused: ['L’assistant est refusé', 'Le service n’accepte pas la clé ou le modèle'],
   failed: ['L’échange s’est interrompu', 'Le réseau est peut-être faible'],
-  limit: ['L’échange a assez duré', 'Rappelez l’assistant pour continuer'],
+  limit: ['L’assistant a assez servi', 'Réessayez un peu plus tard'],
+  notInstalled: ['La dictée à bord n’est pas installée', 'L’assistant a besoin d’internet'],
   noMicrophone: ['Pas de micro', 'Vous pouvez écrire, à l’arrêt'],
 }
+
+const puzzled = ['Je n’ai pas compris', 'Dites par exemple « Emmène-moi à Melun », « Morceau suivant » ou « Température d’huile »'] as const
 
 /** One exchange at a time, from the first word to the last. `close` hides the assistant. */
 export function useExchange(close: () => void) {
   const preferences = usePreferences()
-  const { movement } = useStage()
-  const { on: lit } = useDisplay()
+  const { movement, phase: shown } = useStage()
   const music = useMusic()
 
   const phase = ref<Phase>('listening')
@@ -43,25 +45,27 @@ export function useExchange(close: () => void) {
   const detail = ref('')
   const choices = shallowRef<readonly Place[]>([])
   const written = ref('')
+  /** Without any network. */
+  const onBoard = ref(false)
   const standing = computed(() => movement.value !== 'rolling')
   /** Writing would not help against the other problems. */
   const silenced = ref(false)
   const canWrite = computed(() => standing.value && (phase.value === 'problem' ? silenced.value : phase.value !== 'writing' && phase.value !== 'done'))
 
-  let relay: Relay | null = null
+  let line: Line | null = null
   let sound: ReturnType<typeof createSound> | null = null
   let microphone: (() => number) | null = null
-  /** No microphone here: next time, straight to the keyboard. */
-  let mute = false
   /** What is on the screen belongs to the turn before: the next words take its place. */
   let stale = false
   let replied = false
   /** Calls already made for this sentence: a second look at it must not make them again. */
   const made = new Set<string>()
+  /** What was asked is being done. Aborted when nobody wants it any more. */
+  let doing = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const spoken = () => microphone !== null
-  const { tools, leaveFor, run } = useTools({ music, spoken })
+  const { list, screens, leaveFor, run } = useTools({ music, spoken })
 
   function after(ms: number, then: () => void) {
     clearTimeout(timer)
@@ -79,8 +83,9 @@ export function useExchange(close: () => void) {
   }
 
   function hangUp() {
-    relay?.close()
-    relay = null
+    doing.abort()
+    line?.close()
+    line = null
     sound?.close()
     sound = null
     microphone = null
@@ -89,8 +94,9 @@ export function useExchange(close: () => void) {
   function fail(problem: Problem | 'noMicrophone') {
     if (preferences.assistantVoice) sound?.chime('problem')
     // The chime needs the sound a little longer.
-    relay?.close()
-    relay = null
+    doing.abort()
+    line?.close()
+    line = null
     ;[said.value, detail.value] = problems[problem]
     heard.value = ''
     choices.value = []
@@ -99,8 +105,9 @@ export function useExchange(close: () => void) {
   }
 
   function connect(aloud: boolean) {
-    relay = openRelay({ event: receive, sound: play, lost: fail })
-    relay.send({ type: 'start', instructions, tools, aloud })
+    const { home, work, recentPlaces, assistantEngine: engine } = preferences
+    const words = [home, work, ...recentPlaces].flatMap(place => (place ? [place.name] : [])).join('. ')
+    line = openConnection({ engine, instructions, tools: list(), screens: screens(), words, aloud }, { event: receive, sound: play, lost: fail })
   }
 
   function play(voice: ArrayBuffer) {
@@ -122,13 +129,20 @@ export function useExchange(close: () => void) {
     heard.value = ''
   }
 
-  function receive(event: AssistantEvent) {
+  function receive(event: LineEvent) {
     switch (event.type) {
+      case 'onBoard':
+        onBoard.value = true
+        return
+      case 'puzzled':
+        ;[said.value, detail.value] = puzzled
+        return
       case 'speech':
         replied = false
         made.clear()
         if (event.speaking) {
           stale = true
+          doing.abort()
           after(SILENCE_MS, close)
         } else think()
         return
@@ -154,31 +168,26 @@ export function useExchange(close: () => void) {
   }
 
   async function act(asked: readonly AssistantCall[]) {
-    const current = relay
     const calls = asked.filter(({ name, args }) => !made.has(name + args))
     if (!calls.length) return
     calls.forEach(({ name, args }) => made.add(name + args))
-    const outcomes = await Promise.all(calls.map(({ name, args }) => run(name, args)))
-    // Closed in the meantime.
-    if (!current || relay !== current) return
+    doing.abort()
+    const { signal } = (doing = new AbortController())
+    const outcomes = await Promise.all(calls.map(({ name, args }) => run(name, args, signal))).catch(error => {
+      if (!signal.aborted) throw error
+    })
+    if (!outcomes || signal.aborted || !line) return
     if (outcomes.some(outcome => 'close' in outcome)) return close()
     const found = outcomes.find(outcome => 'choices' in outcome)
-    const reply = outcomes.some(outcome => !('done' in outcome))
-    current.send({ type: 'results', results: calls.map(({ id }, i) => ({ id, output: tell(outcomes[i]!) })), reply })
     choices.value = found?.choices ?? []
     if (found) enter('choosing', CHOOSING_MS)
-    else if (reply) think()
+    else if (needsAnswer(outcomes)) think()
     else {
       const done = outcomes.filter(outcome => 'done' in outcome)
       finish(done.map(outcome => outcome.done).join('. '), done.find(outcome => outcome.detail)?.detail)
     }
-  }
-
-  function tell(outcome: Outcome) {
-    if ('done' in outcome) return [outcome.done, outcome.detail].filter(Boolean).join(', ')
-    if ('tell' in outcome) return outcome.tell
-    if ('close' in outcome) return ''
-    return `Several places, already on the screen:\n${outcome.choices.map(({ name, detail }, i) => `${i + 1}. ${name}, ${detail ?? ''}`).join('\n')}`
+    // Last: on board, the answer comes at once.
+    line.report(calls, outcomes)
   }
 
   function finish(text: string, more: string | null = '') {
@@ -207,23 +216,23 @@ export function useExchange(close: () => void) {
     written.value = ''
     choices.value = []
     replied = false
+    onBoard.value = false
   }
 
   async function start() {
     clear()
-    if (!navigator.onLine) return fail('offline')
-    if (mute) return standing.value ? write() : fail('noMicrophone')
+    if (shown.value === 'off') return close()
+    if (preferences.assistantEngine === 'online' && !navigator.onLine) return fail('offline')
     enter('listening', SILENCE_MS)
     connect(preferences.assistantVoice)
     const mine = (sound = createSound())
     // While it speaks, it does not listen: it would hear itself.
-    const level = await mine.listen(words => void (mine.speaking() || relay?.sendSound(words)))
+    const level = await mine.listen(words => void (mine.speaking() || line?.hear(words)))
     if (sound !== mine || phase.value === 'problem') return
     if (level) {
       microphone = level
       return music.hold()
     }
-    mute = true
     fail('noMicrophone')
   }
 
@@ -234,21 +243,21 @@ export function useExchange(close: () => void) {
 
   function submit(text = written.value) {
     if (!text.trim()) return
-    if (!relay) connect(false)
+    if (!line) connect(false)
     turnThePage()
     made.clear()
     heard.value = text.trim()
     written.value = ''
-    relay!.send({ type: 'text', text: heard.value })
     think()
+    line!.write(heard.value)
   }
 
   // Ready before the end of the sentence.
   watch(written, text => {
-    if (text && !relay && phase.value === 'writing') connect(false)
+    if (text && !line && phase.value === 'writing') connect(false)
   })
-  watch([movement, lit], ([moving, on]) => {
-    if (!on || (moving === 'rolling' && phase.value === 'writing')) close()
+  watch([movement, shown], ([moving, now]) => {
+    if (now === 'off' || (moving === 'rolling' && phase.value === 'writing')) close()
   })
   onScopeDispose(clear)
 
@@ -260,6 +269,7 @@ export function useExchange(close: () => void) {
     choices,
     written,
     canWrite,
+    onBoard: readonly(onBoard),
     /** 0 to 1: whoever is speaking, at this instant. */
     level: () => (phase.value === 'speaking' || sound?.speaking() ? (sound?.voiceLevel() ?? 0) : (microphone?.() ?? 0)),
     start,

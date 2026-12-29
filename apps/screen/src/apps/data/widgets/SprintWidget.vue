@@ -26,6 +26,8 @@ watch(value(SPRINT_KEY), () => (state.value = follow()))
 const { width, height } = innerSize(widget)
 const size = fittingSize(4, width - 30, Math.min(150, (height - 60) * 0.76))
 const figure = computed(() => formatNumber(state.value.elapsed ?? state.value.last?.to100 ?? null, 1))
+const running = computed(() => state.value.phase === 'running')
+const timed = computed(() => state.value.elapsed !== null || state.value.last !== null)
 const caption = computed(() => {
   const { phase, last } = state.value
   if (phase === 'running') return 'En cours'
@@ -35,7 +37,7 @@ const caption = computed(() => {
 </script>
 
 <template>
-  <p class="figure" :class="{ running: state.phase === 'running' }" :style="{ fontSize: `${size}px` }">{{ figure }}<small v-if="state.elapsed !== null || state.last">s</small></p>
+  <p class="figure" :class="{ running }" :style="{ fontSize: `${size}px` }">{{ figure }}<small v-if="timed">s</small></p>
   <p class="caption">{{ caption }}</p>
 </template>
 

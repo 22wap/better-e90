@@ -20,5 +20,11 @@
     { "at": 46, "inputs": { "body.doorFrontRight": false } },
     { "at": 47, "inputs": { "body.doorFrontLeft": false } },
     { "at": 52, "inputs": { "body.remote": "lock" } }
+  ],
+  "expects": [
+    { "at": 20, "signals": { "lights.lowBeam": true } },
+    { "at": 44, "signals": { "power.terminal": "off", "lights.interior": { "min": 90 } } },
+    { "at": 60, "signals": { "body.lock": "secured", "lights.interior": 0, "lights.lowBeam": false } },
+    { "at": 95, "signals": { "power.awake": false } }
   ]
 }

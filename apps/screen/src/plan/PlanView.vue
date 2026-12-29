@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useClock } from '../car'
 import { useMapControl } from '../map/map-control'
 import { useNavigation, type Place } from '../navigation'
+import { samePlace } from '../navigation/guidance'
 import { formatClock, formatDistance, travelTime } from '../navigation/format'
 import ManeuverIcon from '../navigation/ManeuverIcon.vue'
 import { usePreferences } from '../preferences/preferences'
@@ -12,9 +13,10 @@ import BaseButton from '../ui/BaseButton.vue'
 import PanelHead from './PanelHead.vue'
 import PlaceList from './PlaceList.vue'
 import PlaceSearch from './PlaceSearch.vue'
+import { usualPlaces } from './usual-places'
 
 const navigation = useNavigation()
-const { status, destination, previewed, route, progress } = navigation
+const { status, doubt, destination, previewed, route, progress } = navigation
 const map = useMapControl()
 const stage = useStage()
 const preferences = usePreferences()
@@ -35,20 +37,32 @@ function go(place: Place) {
   stage.goHome()
 }
 
-/** Where one is going, or thinking of going. */
-const place = computed(() => destination.value ?? previewed.value)
+const isKept = (name: 'home' | 'work', place: Place) => preferences[name] !== null && samePlace(preferences[name], place)
+
+/** What the last touches replaced: a second one gives it back. */
+let replaced: { home?: Place | null; work?: Place | null } = {}
+watch(previewed, () => (replaced = {}))
+
+function toggleKept(name: 'home' | 'work', place: Place) {
+  if (isKept(name, place)) preferences[name] = replaced[name] ?? null
+  else {
+    replaced[name] = preferences[name]
+    preferences[name] = place
+  }
+}
 
 /** What there is to say as long as there is no road to show. */
 const notice = computed(() => {
   if (status.value === 'arrived') return 'Vous êtes arrivé'
   if (status.value === 'failed') return 'Pas d’itinéraire'
-  return (destination.value ? progress.value : route.value) ? null : 'Calcul de l’itinéraire'
+  if (destination.value ? progress.value : route.value) return null
+  return doubt.value === 'noPosition' ? 'En attente de la position' : 'Calcul de l’itinéraire'
 })
 const time = computed(() => travelTime((progress.value ?? route.value)?.duration ?? 0))
 const distance = computed(() => formatDistance((progress.value ?? route.value)?.distance ?? 0))
 const arrival = computed(() => {
   if (progress.value) return formatClock(progress.value.arrival)
-  return formatClock(new Date((now.value?.getTime() ?? Date.now()) + (route.value?.duration ?? 0) * 1000))
+  return formatClock(new Date(now().getTime() + (route.value?.duration ?? 0) * 1000))
 })
 
 /** Kept apart from the progress, which changes at each position: the list must not. */
@@ -61,7 +75,6 @@ const steps = computed(() => {
 })
 
 watch(searching, purpose => map.cover(purpose !== null))
-watch(place, chosen => (chosen ? map.overview() : map.follow()), { immediate: true })
 
 let naming: AbortController | undefined
 watch(map.picked, async point => {
@@ -125,6 +138,17 @@ onBeforeUnmount(() => {
             <p class="more"><span>{{ distance }}</span><span>arrivée {{ arrival }}</span></p>
           </template>
           <div class="actions">
+            <div class="keep" role="group" aria-label="Enregistrer comme">
+              <BaseButton
+                v-for="{ name, label, icon } in usualPlaces"
+                :key="name"
+                quiet
+                :label="label"
+                :icon="icon"
+                :active="isKept(name, previewed)"
+                @click="toggleKept(name, previewed)"
+              />
+            </div>
             <BaseButton v-if="status === 'failed'" label="Réessayer" @click="navigation.retry" />
             <button v-else type="button" class="go" @click="go(previewed)">Y aller</button>
           </div>
@@ -261,6 +285,16 @@ h1 {
   flex-direction: column;
   gap: var(--space-1);
   margin-top: auto;
+}
+.keep {
+  display: flex;
+  justify-content: space-between;
+}
+.keep > * {
+  color: var(--text-dim);
+}
+.keep > .active {
+  color: var(--amber);
 }
 .go {
   height: 104px;

@@ -24,5 +24,10 @@
     { "at": 101, "inputs": { "power.key": "start" } },
     { "at": 103, "inputs": { "drive.handbrake": false } },
     { "at": 104, "inputs": { "drive.targetSpeed": 50, "drive.autopilot": true } }
+  ],
+  "expects": [
+    { "at": 20, "hides": [275] },
+    { "at": 45, "shows": [275], "signals": { "trip.fuelLevel": { "max": 8 } } },
+    { "at": 112, "hides": [275], "signals": { "trip.fuelLevel": { "min": 50 }, "trip.range": { "min": 700 } } }
   ]
 }

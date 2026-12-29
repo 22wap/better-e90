@@ -1,7 +1,7 @@
 import type { Point } from './types'
 
 const RADIANS = Math.PI / 180
-const METRES_PER_DEGREE = 6_371_009 * RADIANS
+export const METRES_PER_DEGREE = 6_371_009 * RADIANS
 
 /** Flat enough at the scale of a road segment. */
 export function metresBetween([fromLon, fromLat]: Point, [toLon, toLat]: Point) {
@@ -14,6 +14,18 @@ export function distancesAlong(points: Point[]) {
   const along = new Float64Array(points.length)
   for (let i = 1; i < points.length; i++) along[i] = along[i - 1]! + metresBetween(points[i - 1]!, points[i]!)
   return along
+}
+
+/** The last of these growing marks at or before that one. */
+export function indexBefore(marks: ArrayLike<number>, mark: number) {
+  let low = 0
+  let high = marks.length - 1
+  while (low < high) {
+    const middle = (low + high + 1) >> 1
+    if (marks[middle]! <= mark) low = middle
+    else high = middle - 1
+  }
+  return low
 }
 
 /** Degrees between two headings, 0..180. */

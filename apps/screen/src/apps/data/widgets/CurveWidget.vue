@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { Play } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, type Ref } from 'vue'
 import { readings, readingTime, useReadings } from '../../../car'
 import BaseButton from '../../../ui/BaseButton.vue'
 import { formatNumber } from '../../../ui/format'
 import type { Widget } from '../pages'
 import { digitsOf, fitScale, graduations, shareOf, spanText, timeMarks, type Scale } from '../scale'
+import { onBeat } from './beat'
+import CurveEntry from './CurveEntry.vue'
 import { CurvePainter, EDGE, seriesColours, type Lane } from './curve-painter'
 import { innerSize } from './frame'
 
 const { widget } = defineProps<{ widget: Widget }>()
 
-const PERIOD_MS = 80
 const RESCALE_SECONDS = 1
 /** The right edge is a little late, so that the fast signals are always known up to there. */
 const DELAY = 0.25
@@ -20,9 +21,8 @@ const GAP = 30
 /** Below this height, a lane only says how high it goes. */
 const LOW = 46
 const AXIS = 62
-/** Height of a name above its value, and of both on one line. */
+/** Height of a name above its value. */
 const TALL_ENTRY = 72
-const ENTRY = 32
 
 const { value: valueOf, history: historyOf } = useReadings()
 const seconds = widget.seconds ?? 60
@@ -49,7 +49,7 @@ const lanes = units.map((unit, index) => {
     top: index * (laneHeight + gap),
     bounds: { min: Math.min(...members.map(({ min }) => min)), max: Math.max(...members.map(({ max }) => max)) },
     scale: shallowRef<Scale>({ min: 0, max: 1, step: 1 }),
-    entries: members.map((reading, rank) => ({ reading, colour: seriesColours[rank]!, value: valueOf(reading.key), history: historyOf(reading.key) })),
+    entries: members.map((reading, rank) => ({ reading, colour: seriesColours[rank]!, value: valueOf(reading.key) as Readonly<Ref<number | null>>, history: historyOf(reading.key) })),
   }
 })
 const marks = timeMarks(seconds)
@@ -67,7 +67,7 @@ let painter: CurvePainter
 let current: Lane[] = []
 let end = 0
 let rescaleAt = 0
-let timer: ReturnType<typeof setInterval> | undefined
+let stop = () => {}
 
 /** Returns whether an axis changed. */
 function rescale() {
@@ -103,18 +103,16 @@ const cursorText = computed(() => {
   const ago = (1 - cursor.value! / now) * seconds
   return ago < 60 ? `−${formatNumber(ago, 1)} s` : `−${spanText(Math.round(ago))}`
 })
-const shownValue = (entry: (typeof lanes)[number]['entries'][number]) => {
-  if (cursor.value === null) return entry.value.value as number | null
-  const value = entry.history.at(cursorTime.value)
+const heldValue = ({ history }: (typeof lanes)[number]['entries'][number]) => {
+  const value = history.at(cursorTime.value)
   return Number.isNaN(value) ? null : value
 }
 
-const run = () => (timer = setInterval(draw, PERIOD_MS))
 function resume() {
   cursor.value = null
   rescaleAt = 0
   painter.repaint(current, readingTime() - DELAY)
-  run()
+  stop = onBeat(draw)
 }
 
 const place = (event: PointerEvent | MouseEvent) =>
@@ -122,7 +120,7 @@ const place = (event: PointerEvent | MouseEvent) =>
 /** A tap stops the time. Before that, a finger that slides turns the page. */
 function hold(event: MouseEvent) {
   if (cursor.value !== null) return
-  clearInterval(timer)
+  stop()
   place(event)
 }
 function grab(event: PointerEvent) {
@@ -139,9 +137,9 @@ onMounted(() => {
   painter = new CurvePainter(canvas.value!, { width: plot.width, height: plot.height + 2 * EDGE }, seconds)
   current = drawn()
   draw()
-  run()
+  stop = onBeat(draw)
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => stop())
 </script>
 
 <template>
@@ -159,10 +157,15 @@ onBeforeUnmount(() => clearInterval(timer))
         </div>
       </div>
       <div class="entries" :style="{ top: `${lane.top}px`, height: `${laneHeight}px`, width: `${entriesWidth - 20}px` }">
-        <p v-for="entry in lane.entries" :key="entry.reading.key" class="entry" :class="{ tall }" :style="{ minHeight: `${tall ? 0 : ENTRY}px` }">
-          <span class="name"><i v-if="lane.entries.length > 1" :style="{ background: entry.colour }" />{{ entry.reading.label }}</span>
-          <span class="figure">{{ formatNumber(shownValue(entry), entry.reading.digits) }}<small v-if="tall && shownValue(entry) !== null">{{ lane.unit }}</small></span>
-        </p>
+        <CurveEntry
+          v-for="entry in lane.entries"
+          :key="entry.reading.key"
+          :reading="entry.reading"
+          :live="entry.value"
+          :held="cursor === null ? undefined : heldValue(entry)"
+          :colour="lane.entries.length > 1 ? entry.colour : undefined"
+          :tall
+        />
       </div>
     </template>
 
@@ -183,9 +186,9 @@ onBeforeUnmount(() => clearInterval(timer))
         <template v-for="lane in lanes" :key="lane.unit">
           <template v-for="entry in lane.entries" :key="entry.reading.key">
             <i
-              v-if="shownValue(entry) !== null"
+              v-if="heldValue(entry) !== null"
               class="dot"
-              :style="{ background: entry.colour, transform: `translate(${cursor}px, ${lane.top + (1 - shareOf(shownValue(entry)!, lane.scale.value)) * laneHeight}px)` }"
+              :style="{ background: entry.colour, transform: `translate(${cursor}px, ${lane.top + (1 - shareOf(heldValue(entry)!, lane.scale.value)) * laneHeight}px)` }"
             />
           </template>
         </template>
@@ -238,48 +241,6 @@ onBeforeUnmount(() => clearInterval(timer))
   flex-direction: column;
   justify-content: center;
   overflow: hidden;
-}
-.entry {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  white-space: nowrap;
-}
-.tall {
-  display: block;
-}
-.tall + .tall {
-  margin-top: 8px;
-}
-.name {
-  display: block;
-  overflow: hidden;
-  font-size: var(--type-caption);
-  color: var(--text-dim);
-  text-overflow: ellipsis;
-}
-.name i {
-  display: inline-block;
-  width: 16px;
-  height: 4px;
-  margin-right: 8px;
-  border-radius: 2px;
-  vertical-align: 5px;
-}
-.figure {
-  font-size: 24px;
-  font-weight: 500;
-}
-.tall .figure {
-  font-size: 40px;
-  line-height: 44px;
-}
-small {
-  margin-left: 6px;
-  font-size: var(--type-caption);
-  font-weight: 400;
-  color: var(--text-dim);
 }
 .plot {
   top: 0;

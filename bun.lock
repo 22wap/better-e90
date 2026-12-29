@@ -6,8 +6,10 @@
       "name": "e90-cockpit",
       "devDependencies": {
         "@mapbox/vector-tile": "^3.0.0",
+        "@types/bun": "^1.5.0",
         "pbf": "^5.2.1",
         "pmtiles": "^4.5.0",
+        "typescript": "^5.9.0",
       },
     },
     "apps/assistant": {

@@ -3,6 +3,9 @@ import type { Link, LinkEvents } from './link'
 
 const RETRY_MS = 1000
 const ANSWER_TIMEOUT_MS = 3000
+/** The other side only says what changes: after one silent turn it is asked for a sign of life, after `SILENT_TURNS` the link is dead. */
+const TURN_MS = 1000
+const SILENT_TURNS = 3
 
 type Framing =
   | { type: 'hello'; version: number; name: string; software: string }
@@ -34,39 +37,61 @@ export function webSocketLink<Values, Commands, Carrier extends { type: string }
 
   return {
     open(events: LinkEvents<Values>) {
-      let retry: ReturnType<typeof setTimeout> | undefined
-      let closed = false
+      /** To connect again, or to listen for a sign of life. */
+      let timer: ReturnType<typeof setTimeout> | undefined
 
       function connect() {
         const current = new WebSocket(url)
         socket = current
         let compatible = false
+        let heard = false
+        let silent = 0
         events.status('connecting')
+
+        /** In turns rather than by the clock: a screen too busy to read its messages must not find the link dead. */
+        function listen() {
+          silent = heard ? 0 : silent + 1
+          heard = false
+          if (silent === SILENT_TURNS) return drop(0)
+          if (silent === 1) void ask(id => ({ type: 'ping', id }))
+          timer = setTimeout(listen, TURN_MS)
+        }
+
+        function drop(retryAfter: number) {
+          clearTimeout(timer)
+          current.onmessage = current.onclose = null
+          // On a dead link this may last: nothing waits for it.
+          current.close()
+          for (const id of [...waiting.keys()]) answer(id, { ok: false, reason: 'offline' })
+          events.status('connecting')
+          timer = setTimeout(connect, retryAfter)
+        }
+
         current.onmessage = ({ data }) => {
+          heard = true
           const message = JSON.parse(data) as Framing | Carrier
           if (message.type === 'hello') {
             const { version, name, software } = message as Extract<Framing, { type: 'hello' }>
             compatible = version === PROTOCOL_VERSION
             events.identity({ name, software })
             events.status(compatible ? 'online' : 'incompatible')
+            if (!compatible) clearTimeout(timer)
           } else if (message.type === 'result') {
             const { id, result } = message as Extract<Framing, { type: 'result' }>
             answer(id, result)
           } else if (compatible) events.values(read(message as Carrier))
         }
-        current.onclose = () => {
-          for (const id of [...waiting.keys()]) answer(id, { ok: false, reason: 'offline' })
-          if (closed) return
-          events.status('connecting')
-          retry = setTimeout(connect, RETRY_MS)
-        }
+        current.onclose = () => drop(RETRY_MS)
+        timer = setTimeout(listen, TURN_MS)
       }
 
       connect()
       return () => {
-        closed = true
-        clearTimeout(retry)
-        socket?.close()
+        clearTimeout(timer)
+        if (!socket) return
+        socket.onmessage = socket.onclose = null
+        socket.close()
+        for (const id of [...waiting.keys()]) answer(id, { ok: false, reason: 'offline' })
       }
     },
 

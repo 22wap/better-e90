@@ -14,5 +14,10 @@
     { "at": 38, "inputs": { "drive.autopilot": false } },
     { "at": 38.1, "over": 0.5, "inputs": { "drive.brake": 70 } },
     { "at": 50, "inputs": { "drive.brake": 0, "drive.handbrake": true } }
+  ],
+  "expects": [
+    { "at": 28, "signals": { "drive.speed": { "min": 130 }, "engine.torque": { "min": 200 }, "engine.boostPressure": { "min": 2000 } } },
+    { "at": 41, "signals": { "lights.brake": true } },
+    { "at": 48, "signals": { "drive.speed": 0 } }
   ]
 }

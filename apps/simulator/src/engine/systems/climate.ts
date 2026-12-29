@@ -1,4 +1,5 @@
 import { bool, num, oneOf, type SignalValue } from '@e90/protocol'
+import { clamp } from '../drivetrain'
 import { approach, defineSystem, type Context } from '../system'
 
 /** Heat stored by the cabin air and its light trim, then by seats and dashboard, in J/K. */
@@ -32,7 +33,6 @@ const REAR_DEFROST_SECONDS = 600
 const RESIDUAL_SECONDS = 900
 const RESIDUAL_FAN = 2
 
-const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value))
 /** Pressure in bar of R134a when liquid and gas share the circuit at this temperature. */
 const refrigerantPressure = (temperature: number) => 3 * Math.exp(0.031 * temperature)
 const isIgnitionOn = (terminal: SignalValue<'power.terminal'>) => terminal === 'on' || terminal === 'cranking'

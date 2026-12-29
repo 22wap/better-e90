@@ -28,6 +28,9 @@ const FULL_BOOST = [
   [4900, 1000],
 ] as const
 const SEA_LEVEL = 1013
+/** « Défaut moteur, puissance réduite », and what is left of the torque then. */
+const REDUCED_POWER = 29
+const REDUCED_SHARE = 0.5
 
 /** J/K. The coolant figure includes the metal that warms up with it. */
 const COOLANT_CAPACITY = 75_000
@@ -160,7 +163,7 @@ export const engine = defineSystem({
         }
 
         const friction = frictionTorque(rpm)
-        const full = fullTorque(rpm)
+        const full = fullTorque(rpm) * (get('alerts.checkControl').includes(REDUCED_POWER) ? REDUCED_SHARE : 1)
         const fullBoost = interpolate(FULL_BOOST, rpm)
         const boost = get('engine.boostPressure')
         const smokeLimit = full * Math.min(1, (1.08 * boost) / (SEA_LEVEL + fullBoost))

@@ -23,4 +23,4 @@ export function createWheelBlur(radius: number, depth: number): BufferGeometry {
 }
 
 export const createWheelBlurMaterial = () =>
-  new MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.5, transparent: true, opacity: 0, visible: false })
+  new MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.5, transparent: true, opacity: 0 })

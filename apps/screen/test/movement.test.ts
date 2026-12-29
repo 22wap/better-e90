@@ -31,6 +31,12 @@ test('a lost link keeps the screen as it is while driving', () => {
   expect(after(2, { speed: null, ignition: false })).toBe('parked')
 })
 
+test('a red light is not a parking place when the car does not say whether its ignition is on', () => {
+  const after = drive()
+  after(2, { speed: 50, ignition: null })
+  expect(after(10, { speed: 0, ignition: null })).toBe('paused')
+})
+
 test('the car shows at a standstill only, and a place is not chosen while rolling', () => {
   expect(homeMode('rolling', false)).toBe('drive')
   expect(homeMode('rolling', true)).toBe('drive')

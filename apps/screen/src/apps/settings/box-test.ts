@@ -72,7 +72,7 @@ export async function runTest(
 
 export function useBoxTest() {
   const box = useBox()
-  const { awake, on, terminal } = useIgnition()
+  const { awake, on } = useIgnition()
 
   /** The link may drop halfway: say so instead of blaming the car. */
   const online = (judge: () => Outcome) => () => (box.status.value === 'online' ? judge() : failed('Liaison perdue'))
@@ -88,7 +88,7 @@ export function useBoxTest() {
   }
 
   function diagnostic() {
-    if (!on.value) return skipped('Au repos, contact coupé')
+    if (on.value === false || awake.value === false) return skipped('Au repos, contact coupé')
     const silent = box.silentUnits.value
     if (!silent.length) return ok(`${box.units.length} calculateurs répondent`)
     return silent.length === box.units.length
@@ -106,8 +106,8 @@ export function useBoxTest() {
   const steps: TestStep[] = [
     { label: 'Liaison', run: () => linkOutcomes[box.status.value] },
     { label: 'Aller-retour', run: roundTrip },
-    { label: 'Voiture', run: online(() => ok(awake.value ? 'Réveillée' : 'Endormie')) },
-    { label: 'Contact', run: online(() => (terminal.value === null && awake.value ? warning('Inconnu') : ok(on.value ? 'Mis' : 'Coupé'))) },
+    { label: 'Voiture', run: online(() => (awake.value === null ? warning('Inconnu') : ok(awake.value ? 'Réveillée' : 'Endormie'))) },
+    { label: 'Contact', run: online(() => (on.value === null && awake.value !== false ? warning('Inconnu') : ok(on.value ? 'Mis' : 'Coupé'))) },
     { label: 'Signaux', run: online(() => judgeSignals(box.received.value, box.known, box.missing.value)) },
     { label: 'Diagnostic', run: online(diagnostic) },
     { label: 'Dernière valeur', run: online(freshness) },

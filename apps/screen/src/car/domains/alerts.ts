@@ -16,43 +16,22 @@ function describe(number: number): Alert {
 /** What the instrument cluster is warning about, most severe first. */
 export function useAlerts() {
   const numbers = useSignal('alerts.checkControl')
-  const list = computed(() => numbers.value?.map(describe).sort((a, b) => rank[a.severity] - rank[b.severity]) ?? null)
-  return {
-    /** null: the car is not saying. Empty: nothing to report. */
-    list,
-    worst: computed(() => list.value?.[0]?.severity ?? null),
-  }
+  /** The car may tell the same thing by a signal of its own, and only by it. */
+  const told = [
+    { number: 212, by: useSignal('alerts.oilPressureLow') },
+    { number: 74, by: useSignal('alerts.brakeFluidLow') },
+    { number: 63, by: useSignal('alerts.tyrePressure') },
+    { number: 166, by: useSignal('alerts.coolantLow') },
+  ]
+  const list = computed(() => {
+    const alone = told.filter(({ number, by }) => by.value === true && !numbers.value?.includes(number)).map(({ number }) => number)
+    if (!numbers.value && !alone.length) return null
+    return [...(numbers.value ?? []), ...alone].map(describe).sort((a, b) => rank[a.severity] - rank[b.severity])
+  })
+  /** null: the car is not saying. Empty: nothing to report. */
+  return { list }
 }
 
 export function useFaultCodes() {
   return { codes: useSignal('alerts.faultCodes') }
-}
-
-/** Kilometres left before each service, negative once overdue. */
-export function useService() {
-  return {
-    oil: useSignal('alerts.serviceOilDistance'),
-    brakeFront: useSignal('alerts.serviceBrakeFrontDistance'),
-    brakeRear: useSignal('alerts.serviceBrakeRearDistance'),
-    /** Wear sensor in the pads: `first` contact, then `worn`. */
-    brakePadSensor: useSignal('alerts.brakePadSensor'),
-  }
-}
-
-export function useFluids() {
-  return {
-    coolantLow: useSignal('alerts.coolantLow'),
-    washerLow: useSignal('alerts.washerFluidLow'),
-    brakeLow: useSignal('alerts.brakeFluidLow'),
-    oilPressureLow: useSignal('alerts.oilPressureLow'),
-  }
-}
-
-/** This car only says that a tyre is losing pressure, not which one nor how much. */
-export function useTyres() {
-  return { pressureAlert: useSignal('alerts.tyrePressure') }
-}
-
-export function useSeatbeltReminder() {
-  return { active: useSignal('alerts.seatbelt') }
 }

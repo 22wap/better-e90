@@ -19,9 +19,10 @@ const MAX_WIND = 15
 const MAX_BEND = 0.003
 const STEERING_RATIO = 16
 const WHEELBASE = 2.76
-const ASLEEP_LIGHT = 0.3
 /** The eye does not see a step this small: the value has arrived. */
 const ARRIVED = 0.002
+/** `warmth` only tints the light, by 5 % at most: a thermometer that hesitates must not keep the scene awake. */
+const WARMTH_ARRIVED = 0.03
 
 /** What the world is showing now, on its way to what the car says. Shares are 0..1. */
 export type Motion = {
@@ -36,7 +37,7 @@ export type Motion = {
   /** Side streaks: how many and how strong. */
   rush: number
   daylight: number
-  /** Overall light, lower when the car sleeps. */
+  /** Overall light: comes up with the first pictures. */
   power: number
   rain: number
   /** 0 it rains, 1 it snows. */
@@ -118,14 +119,14 @@ export function advance(motion: Motion, state: Readonly<SceneState>, dt: number)
   moving = follow(motion, 'road', clamp(Math.abs(state.speed) / 3), 1.6, dt) || moving
   moving = follow(motion, 'bend', bendOf(state.steering, motion.speed), 0.8, dt, 0.00001) || moving
   moving = follow(motion, 'daylight', state.daylight, 1.5, dt) || moving
-  moving = follow(motion, 'power', state.awake ? 1 : ASLEEP_LIGHT, 1.5, dt) || moving
+  moving = follow(motion, 'power', 1, 1.5, dt) || moving
   moving = follow(motion, 'rain', state.rain, 1, dt) || moving
   // When it stops, the last drops stay what they were.
   if (state.rain > 0) moving = follow(motion, 'snow', Number(snows), 1.5, dt) || moving
   moving = follow(motion, 'wet', snows ? 0 : Math.min(1, state.rain * 2.5), 2.5, dt) || moving
   moving = follow(motion, 'snowCover', snows ? 0.35 + 0.55 * state.rain : 0, 4, dt) || moving
   moving = follow(motion, 'frost', Number(state.iceRisk), 2.5, dt) || moving
-  moving = follow(motion, 'warmth', warmthOf(state.outsideTemperature), 2.5, dt) || moving
+  moving = follow(motion, 'warmth', warmthOf(state.outsideTemperature), 2.5, dt, WARMTH_ARRIVED) || moving
 
   motion.rush = ramp(30 / 3.6, 140 / 3.6, Math.abs(motion.speed))
   motion.travel = wrap(motion.travel + motion.speed * dt, ROAD_PERIOD)

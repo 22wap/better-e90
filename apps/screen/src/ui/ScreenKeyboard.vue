@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowBigUp, ArrowBigUpDash, Delete } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 
 /** Our own French keyboard: 1120 x 432. It never takes the focus; give the field `inputmode="none"` to keep Android's away. */
 const { submitLabel = 'Terminé' } = defineProps<{ submitLabel?: string }>()
@@ -21,8 +21,13 @@ const rows = computed(() => {
   return keys.map(row => [...(capitals.value === 'off' ? row : row.toUpperCase())])
 })
 
+/** The field takes what is typed at its next drawing only: a finger faster than that must not lose a letter. */
+let typed = text.value
+watch(text, now => (typed = now), { flush: 'sync' })
+const write = (next: string) => (text.value = typed = next)
+
 function type(key: string) {
-  text.value += key
+  write(typed + key)
   if (capitals.value === 'once') capitals.value = 'off'
 }
 
@@ -35,7 +40,7 @@ function turnPage() {
 
 let repeating: ReturnType<typeof setTimeout> | undefined
 function erase(next = REPEAT_AFTER_MS) {
-  text.value = [...text.value].slice(0, -1).join('')
+  write([...typed].slice(0, -1).join(''))
   repeating = setTimeout(erase, next, REPEAT_EVERY_MS)
 }
 const release = () => clearTimeout(repeating)

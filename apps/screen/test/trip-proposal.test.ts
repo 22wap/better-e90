@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { ANSWER_MS, createTripProposal, usualWay, type ProposalInput, type Usual } from '../src/navigation/trip-proposal'
+import { ANSWER_MS, createStartQuestion, usualWay, type ProposalInput, type Usual } from '../src/navigation/trip-proposal'
 
 /** Metres north of a point in Lyon. */
 const at = (metres: number) => ({ longitude: 4.85, latitude: 45.75 + metres / 111_195 })
@@ -7,7 +7,7 @@ const at = (metres: number) => ({ longitude: 4.85, latitude: 45.75 + metres / 11
 /** Just unlocked near home: the screen is lit, the ignition off. */
 function parkedAtHome(changes: Partial<ProposalInput> = {}) {
   const gone: Usual[] = []
-  const machine = createTripProposal(to => gone.push(to))
+  const machine = createStartQuestion(to => gone.push(to))
   const input: ProposalInput = { ignition: false, parked: true, visible: true, guided: false, way: 'work', startsAlone: false, ...changes }
   let now = 0
   machine.update(input, now)

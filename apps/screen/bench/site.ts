@@ -1,12 +1,13 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** The built page, and the map next to it, which is read piece by piece. */
-export function serve(port: number, ...folders: string[]) {
+/** The built page and the map next to it, which is read piece by piece. `answers`: what is asked of services, always the same. */
+export function serve(folders: string[], answers: Record<string, object> = {}) {
   return Bun.serve({
-    port,
+    port: 0,
     async fetch(request) {
       const path = new URL(request.url).pathname
+      if (answers[path]) return Response.json(answers[path])
       const found = folders.map(folder => join(folder, path === '/' ? 'index.html' : path)).find(existsSync)
       if (!found) return new Response('not found', { status: 404 })
       const file = Bun.file(found)

@@ -15,7 +15,7 @@ import VoiceLine from './VoiceLine.vue'
 const examples = ['Emmène-moi à la gare de Melun', 'Quelle est la température d’huile ?', 'Combien de kilomètres avec ce plein ?', 'Morceau suivant']
 
 const { open, toggle } = useAssistant()
-const { phase, heard, said, detail, choices, written, canWrite, level, start, stop, write, submit, choose } = useExchange(() => open.value && toggle())
+const { phase, heard, said, detail, choices, written, canWrite, onBoard, level, start, stop, write, submit, choose } = useExchange(() => open.value && toggle())
 const { position } = usePosition()
 
 watch(open, on => (on ? start() : stop()))
@@ -69,6 +69,7 @@ const away = ({ longitude, latitude }: Place) =>
           </div>
         </Transition>
 
+        <Transition name="fade"><p v-if="onBoard && phase !== 'writing'" class="on-board">Hors ligne</p></Transition>
         <Transition name="fade">
           <BaseButton v-if="canWrite" class="write" label="Écrire" :icon="Keyboard" @click.stop="write" />
         </Transition>
@@ -245,6 +246,12 @@ li button:active,
   flex: none;
 }
 
+.on-board {
+  position: absolute;
+  top: 116px;
+  right: 40px;
+  color: var(--text-dim);
+}
 .write {
   position: absolute;
   top: 32px;

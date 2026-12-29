@@ -6,13 +6,15 @@
   "workspaces": ["packages/*", "apps/*"],
   "scripts": {
     "dev": "bun run scripts/dev.ts",
-    "check": "bun run --filter '*' check",
+    "check": "bun run --filter '*' check && bunx tsc -p scripts",
     "test": "bun run --filter '*' test",
     "bench": "bun run --cwd apps/screen bench/bench.ts"
   },
   "devDependencies": {
     "@mapbox/vector-tile": "^3.0.0",
+    "@types/bun": "^1.5.0",
     "pbf": "^5.2.1",
-    "pmtiles": "^4.5.0"
+    "pmtiles": "^4.5.0",
+    "typescript": "^5.9.0"
   }
 }

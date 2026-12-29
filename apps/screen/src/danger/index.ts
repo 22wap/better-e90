@@ -27,7 +27,7 @@ const NO_MARKS: DangerMarks = { zones: [], cameras: [], onRoute: false }
 
 /** Must be called inside an app that provides the device and the navigation. */
 export function createDangers({ mode }: Stage): DangerWatch {
-  const { route, status, progress } = useNavigation()
+  const { route, status, doubt, progress } = useNavigation()
   const { position } = usePosition()
   const preferences = usePreferences()
   const loaded = shallowRef<Dangers | null>(null)
@@ -52,7 +52,7 @@ export function createDangers({ mode }: Stage): DangerWatch {
 
   function stretches(here: Position): Stretch[] {
     if (!dangers.value) return []
-    if (status.value !== 'guiding' || !onRoute.value || !progress.value) return aheadOf(dangers.value, here, shown.value!)
+    if (status.value !== 'guiding' || doubt.value || !onRoute.value || !progress.value) return aheadOf(dangers.value, here, shown.value!)
     const driven = line.value!.length - progress.value.distance
     return onRoute.value.map(({ danger, start, end }) => ({ danger, start: start - driven, end: end - driven }))
   }

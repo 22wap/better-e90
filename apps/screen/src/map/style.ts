@@ -268,6 +268,7 @@ export function mapStyle(archive: string | null): StyleSpecification {
 
   return {
     version: 8,
+    transition: { duration: 0, delay: 0 },
     light: { intensity: 0.2 },
     'font-faces': { [FONT[0]!]: new URL(medium, location.href).href },
     sources: {
@@ -293,7 +294,7 @@ export function mapStyle(archive: string | null): StyleSpecification {
         type: 'line',
         source: 'route',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-width': byZoom([[9, 4], [13, 6], [16, 13], [18, 28]]), 'line-gradient': routeColour(0) },
+        paint: { 'line-width': byZoom([[9, 4], [13, 6], [16, 13], [18, 28]]), 'line-gradient': routeColour(0, false) },
       },
       {
         id: 'maneuver',
@@ -331,10 +332,14 @@ export function mapStyle(archive: string | null): StyleSpecification {
   }
 }
 
-/** Amber ahead of the car, faded behind it. */
-export function routeColour(driven: number): ExpressionSpecification {
-  if (driven <= 0) return ['step', ['line-progress'], ink.route, 1, ink.route]
-  return ['step', ['line-progress'], ink.driven, driven, ink.route]
+/**
+ * Amber ahead of the car, faded behind it. `sharp`: to the pixel, but painted one by one, by the thousand and at each step of the car.
+ * Otherwise a few pixels off, under the marker: enough unless a hand zooms in on it.
+ */
+export function routeColour(driven: number, sharp: boolean): ExpressionSpecification {
+  if (driven <= 0) return ['interpolate', ['linear'], ['line-progress'], 0, ink.route, 1, ink.route]
+  if (sharp || driven >= 1) return ['step', ['line-progress'], ink.driven, driven, ink.route]
+  return ['interpolate', ['linear'], ['line-progress'], driven, ink.driven, driven + 1e-9, ink.route]
 }
 
 export const plate = { fill: '#17181a', border: '#5d6064' }

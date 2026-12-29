@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { usePreferences } from '../preferences/preferences'
 import { useStage } from '../stage/stage'
 import { createCarScene } from './car-scene'
@@ -12,24 +12,40 @@ const grip = useTemplateRef('grip')
 const state = useSceneState()
 const preferences = usePreferences()
 const { phase, mode, onLayout, carReady } = useStage()
+/** Some app covers the home, or the display is out. */
+const covered = computed(() => phase.value === 'off' || phase.value === 'app')
+/** The layout leaves room for the car: it does not while rolling. */
+const placed = ref(false)
 let scene: ReturnType<typeof createCarScene> | undefined
 
+/** The starting animation waits for the car, even for one that will never come. */
+function open() {
+  try {
+    return createCarScene(canvas.value!)
+  } catch (error) {
+    carReady()
+    throw error
+  }
+}
+
 onMounted(() => {
-  const view = createCarScene(canvas.value!, carReady)
+  const view = open()
   scene = view
   view.paint(preferences.carColour)
   let started = false
   onLayout(layout => {
     if (started) view.place(layout)
-    else void view.start(state.value, layout)
+    else void view.start(state.value, layout).finally(carReady)
     started = true
+    placed.value = layout.carOpacity > 0
     const { style } = grip.value!
     style.visibility = layout.carOpacity > 0.5 && layout.badge === 0 ? 'visible' : 'hidden'
     style.transform = `translate(${layout.carX}px, ${layout.carY}px) scale(${layout.carScale})`
   })
-  watch(state, view.set)
+  // Out of sight, nobody listens: the signals of the car then cost nothing here.
+  watch(() => (placed.value && !covered.value ? state.value : null), next => next && view.set(next))
   watch(() => preferences.carColour, view.paint)
-  watch(phase, now => view.rest(now === 'off' || now === 'app'), { immediate: true })
+  watch(covered, view.rest, { immediate: true })
   watch(mode, view.recentre)
 })
 
@@ -60,7 +76,7 @@ canvas {
   display: block;
   width: 1920px;
   height: 720px;
-  opacity: 0;
+  visibility: hidden;
 }
 .grip {
   position: absolute;

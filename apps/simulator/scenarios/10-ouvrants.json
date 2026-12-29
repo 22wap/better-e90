@@ -28,5 +28,15 @@
     { "at": 59, "inputs": { "body.windowRearRight": 0 } },
     { "at": 66, "inputs": { "body.mirrorsFolded": true } },
     { "at": 72, "inputs": { "body.mirrorsFolded": false } }
+  ],
+  "expects": [
+    { "at": 8, "shows": [15] },
+    { "at": 13, "shows": [14], "hides": [15] },
+    { "at": 18, "shows": [16] },
+    { "at": 23, "shows": [17] },
+    { "at": 28, "shows": [19] },
+    { "at": 33, "shows": [18] },
+    { "at": 40.9, "hides": [14, 15, 16, 17, 18, 19], "signals": { "body.windowFrontLeft": { "min": 90 } } },
+    { "at": 70, "signals": { "body.mirrorsFolded": true } }
   ]
 }

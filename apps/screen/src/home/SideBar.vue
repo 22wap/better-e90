@@ -2,32 +2,40 @@
 import { CarFront, MonitorSmartphone, Snowflake } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { apps } from '../apps'
-import { useOutsideTemperature, useSpeed } from '../car'
+import { usePages } from '../apps/data/pages'
+import { useClock, useOutsideTemperature, useSpeed } from '../car'
 import { useProjection } from '../device'
 import { useCountedAlerts } from '../notifications/alerts'
 import { useStage } from '../stage/stage'
 import { formatNumber } from '../ui/format'
 import SeverityMark from '../ui/SeverityMark.vue'
 import { useButtons } from '../actions/use-buttons'
-import { useSteadyClock } from './clock'
 
 const { app, open, goHome } = useStage()
-const clock = useSteadyClock()
+const { time } = useClock()
 const { displayed: speed } = useSpeed()
+const shownSpeed = computed(() => formatNumber(speed.value))
 const { temperature, iceRisk } = useOutsideTemperature()
 const alerts = useCountedAlerts()
+const pages = usePages()
 const projection = useProjection()
 useButtons()
 
 const places = [{ name: null, label: 'Accueil', icon: CarFront }, ...apps]
 const current = computed(() => places.findIndex(({ name }) => name === app.value))
+
+/** Where they are listed. The driver may have removed that page: then the data, as they were left. */
+function openAlerts() {
+  const page = pages.value.find(({ widgets }) => widgets.some(({ kind }) => kind === 'alerts'))
+  open('data', page && String(page.id))
+}
 </script>
 
 <template>
   <nav class="bar" aria-label="Applications">
-    <p class="clock">{{ clock }}</p>
+    <p class="clock">{{ time }}</p>
     <Transition name="fade">
-      <p v-if="app" class="speed">{{ formatNumber(speed) }}<span class="unit">km/h</span></p>
+      <p v-if="app" class="speed">{{ shownSpeed }}<span class="unit">km/h</span></p>
     </Transition>
 
     <div class="places">
@@ -51,7 +59,7 @@ const current = computed(() => places.findIndex(({ name }) => name === app.value
       </button>
     </Transition>
 
-    <button v-if="alerts.length" type="button" class="alerts" :aria-label="`Alertes : ${alerts.length}. Voir les données`" @click="open('data')">
+    <button v-if="alerts.length" type="button" class="alerts" :aria-label="`Alertes : ${alerts.length}. Voir les données`" @click="openAlerts">
       <SeverityMark :severity="alerts[0]!.severity" />{{ alerts.length }}
     </button>
 

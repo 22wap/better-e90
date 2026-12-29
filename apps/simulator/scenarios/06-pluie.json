@@ -18,5 +18,10 @@
     { "at": 68, "over": 20, "inputs": { "environment.brightness": 75, "environment.sun": 50 } },
     { "at": 80, "over": 10, "inputs": { "drive.grip": 100 } },
     { "at": 85, "inputs": { "environment.wiperLever": "off", "drive.targetSpeed": 80 } }
+  ],
+  "expects": [
+    { "at": 15, "signals": { "environment.wiping": false, "lights.lowBeam": false } },
+    { "at": 60, "signals": { "lights.lowBeam": true, "environment.night": true, "environment.rain": { "min": 90 } } },
+    { "at": 84, "signals": { "lights.lowBeam": false, "environment.night": false } }
   ]
 }

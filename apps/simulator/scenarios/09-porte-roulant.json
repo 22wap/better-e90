@@ -14,5 +14,10 @@
     { "at": 26, "inputs": { "lights.hazardButton": true, "drive.targetSpeed": 0 } },
     { "at": 38, "inputs": { "body.doorRearRight": false } },
     { "at": 41, "inputs": { "lights.hazardButton": false, "drive.targetSpeed": 40 } }
+  ],
+  "expects": [
+    { "at": 19, "hides": [17] },
+    { "at": 20.5, "shows": [17], "signals": { "drive.speed": { "min": 30 } } },
+    { "at": 55, "hides": [17], "signals": { "drive.speed": { "min": 30 } } }
   ]
 }

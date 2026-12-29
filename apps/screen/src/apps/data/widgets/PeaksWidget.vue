@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RotateCcw } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { readings, useReadings } from '../../../car'
 import BaseButton from '../../../ui/BaseButton.vue'
 import { formatNumber } from '../../../ui/format'
@@ -10,14 +10,21 @@ const { widget } = defineProps<{ widget: Widget }>()
 
 const { value, history } = useReadings()
 const forgotten = ref(0)
-const rows = widget.keys.map(key => ({ reading: readings[key], value: value(key), history: history(key) }))
-
-/** A history is not reactive: what moves is the value it follows. */
-function peak({ reading, value, history }: (typeof rows)[number]) {
-  void value.value
-  void forgotten.value
-  return formatNumber(Number.isNaN(history.highest) ? null : history.highest, reading.digits)
-}
+const rows = widget.keys.map(key => {
+  const reading = readings[key]
+  const current = value(key)
+  const past = history(key)
+  return {
+    reading,
+    history: past,
+    /** A history is not reactive: what moves is the value it follows. */
+    peak: computed(() => {
+      void current.value
+      void forgotten.value
+      return formatNumber(Number.isNaN(past.highest) ? null : past.highest, reading.digits)
+    }),
+  }
+})
 function forget() {
   rows.forEach(({ history }) => history.forgetPeaks())
   forgotten.value++
@@ -27,9 +34,9 @@ function forget() {
 <template>
   <BaseButton class="corner" :icon="RotateCcw" label="Remettre à zéro" icon-only quiet @click="forget" />
   <ul class="rows">
-    <li v-for="row in rows" :key="row.reading.key">
-      <span class="name">{{ row.reading.label }}</span>
-      <span class="reading">{{ peak(row) }}<small>{{ row.reading.unit }}</small></span>
+    <li v-for="{ reading, peak } in rows" :key="reading.key">
+      <span class="name">{{ reading.label }}</span>
+      <span class="reading">{{ peak.value }}<small>{{ reading.unit }}</small></span>
     </li>
   </ul>
 </template>

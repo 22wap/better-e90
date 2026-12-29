@@ -5,6 +5,7 @@ import { readingTime, useReadings } from '../../../car'
 import BaseButton from '../../../ui/BaseButton.vue'
 import { formatNumber } from '../../../ui/format'
 import { circleKeys, type Widget } from '../pages'
+import { onBeat } from './beat'
 import { LIVE_COLOUR, seriesColours } from './curve-painter'
 import { innerSize } from './frame'
 
@@ -12,7 +13,6 @@ const { widget } = defineProps<{ widget: Widget }>()
 
 const GRAVITY = 9.81
 const TRAIL_SECONDS = 4
-const PERIOD_MS = 80
 /** Radius of the drawing, in g: the best tyres on a dry road stay inside. */
 const FULL = 1
 
@@ -24,9 +24,10 @@ const radius = Math.floor(Math.min((height - 72) / 2, (width - 180) / 2))
 const centre = { x: width / 2, y: height / 2 }
 const side = 2 * radius + 24
 
-type Peaks = { ahead: number; braking: number; left: number; right: number }
-const peaks = shallowRef<Peaks>({ ahead: 0, braking: 0, left: 0, right: 0 })
-const inG = (value: number) => Math.max(0, value || 0) / GRAVITY
+/** In g, null while nothing is known. */
+type Peaks = { ahead: number | null; braking: number | null; left: number | null; right: number | null }
+const peaks = shallowRef<Peaks>({ ahead: null, braking: null, left: null, right: null })
+const inG = (value: number) => (Number.isNaN(value) ? null : Math.max(0, value) / GRAVITY)
 
 function readPeaks() {
   const next = { ahead: inG(long.highest), braking: inG(-long.lowest), left: inG(lateral.highest), right: inG(-lateral.lowest) }
@@ -40,12 +41,12 @@ function forget() {
 
 /** The driver's limits so far: a quarter of an ellipse between two neighbours. */
 function reach({ ahead, braking, left, right }: Peaks) {
-  const [up, down, west, east] = [ahead, braking, left, right].map(value => (Math.min(FULL, value) / FULL) * radius) as [number, number, number, number]
+  const [up, down, west, east] = [ahead, braking, left, right].map(value => (Math.min(FULL, value ?? 0) / FULL) * radius) as [number, number, number, number]
   return `M0 ${-up}A${east} ${up} 0 0 1 ${east} 0A${east} ${down} 0 0 1 0 ${down}A${west} ${down} 0 0 1 ${-west} 0A${west} ${up} 0 0 1 0 ${-up}`
 }
 
 const canvas = useTemplateRef('canvas')
-let timer: ReturnType<typeof setInterval> | undefined
+let stop = () => {}
 let drawnAt = -Infinity
 
 function draw() {
@@ -90,9 +91,9 @@ function draw() {
 onMounted(() => {
   canvas.value!.width = canvas.value!.height = side * devicePixelRatio
   draw()
-  timer = setInterval(draw, PERIOD_MS)
+  stop = onBeat(draw)
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => stop())
 </script>
 
 <template>

@@ -25,35 +25,6 @@ export function useGear() {
       if (guessed.value !== 'N' || neutral.value !== false) return guessed.value
       return speed.value !== null && speed.value > CRAWL ? (before ?? null) : null
     }),
-    reverse: useSignal('drive.reverse'),
-    neutral,
-    clutch: useSignal('drive.clutchPressed'),
-  }
-}
-
-export function usePedals() {
-  return {
-    accelerator: useSignal('drive.acceleratorPedal'),
-    brake: useSignal('drive.brakePressed'),
-    brakePressure: useSignal('drive.brakePressure'),
-    clutch: useSignal('drive.clutchPressed'),
-  }
-}
-
-/** Pressure at each wheel, in bar: they differ when the stability control brakes one of them. */
-export function useBrakes() {
-  return {
-    frontLeft: useSignal('drive.brakePressureFrontLeft'),
-    frontRight: useSignal('drive.brakePressureFrontRight'),
-    rearLeft: useSignal('drive.brakePressureRearLeft'),
-    rearRight: useSignal('drive.brakePressureRearRight'),
-  }
-}
-
-export function useCruise() {
-  return {
-    active: useSignal('drive.cruiseActive'),
-    target: useSignal('drive.cruiseTarget'),
   }
 }
 
@@ -72,20 +43,5 @@ export function useMotion() {
   return {
     accelerationLong: useSignal('drive.accelerationLong'),
     accelerationLat: useSignal('drive.accelerationLat'),
-    yawRate: useSignal('drive.yawRate'),
-    wheelFrontLeft: useSignal('drive.wheelFrontLeft'),
-    wheelFrontRight: useSignal('drive.wheelFrontRight'),
-    wheelRearLeft: useSignal('drive.wheelRearLeft'),
-    wheelRearRight: useSignal('drive.wheelRearRight'),
-  }
-}
-
-export function useStability() {
-  const state = useSignal('drive.stability')
-  return {
-    state,
-    intervening: computed(() => state.value === 'intervening'),
-    /** The driver asked for less help, or none. */
-    reduced: computed(() => state.value === 'dtc' || state.value === 'off'),
   }
 }

@@ -1,5 +1,5 @@
 import type { Position } from '@e90/protocol'
-import { headingGap, metresBetween } from '../navigation/geometry'
+import { headingGap, METRES_PER_DEGREE, metresBetween } from '../navigation/geometry'
 import type { Point } from '../navigation/types'
 import type { Danger, Dangers } from './data'
 import type { Hit, Line } from './line'
@@ -29,7 +29,6 @@ const BESIDE = 30
 const OTHER_WAY = 50
 /** Metres driven after which the same place is met again rather than still. */
 const AGAIN = 400
-const DEGREE = 111_195
 
 /** null: this road does not lead there. */
 function direction(danger: Danger, heading: number): 1 | -1 | null {
@@ -64,7 +63,7 @@ export function alongRoute(dangers: Dangers, route: Line, shown: Shown): Stretch
 
   for (let i = 0; i < points.length - 1; i++) {
     const [start, end] = [points[i]!, points[i + 1]!]
-    const reach = BESIDE / DEGREE
+    const reach = BESIDE / METRES_PER_DEGREE
     const [south, north] = [Math.min(start[1], end[1]) - reach, Math.max(start[1], end[1]) + reach]
     const wide = reach / Math.cos((start[1] * Math.PI) / 180)
     const [west, east] = [Math.min(start[0], end[0]) - wide, Math.max(start[0], end[0]) + wide]
@@ -136,18 +135,22 @@ export function createLookout() {
       const left = ({ start, end }: Stretch) => (start === end ? end + PASSED : end)
       let next: Stretch | null = null
       let seen = false
+      let goesOn = false
       for (const candidate of stretches) {
-        const same = candidate.danger === known
+        // Farther than it was, it is not the one being passed: the road comes back there.
+        const same = candidate.danger === known && candidate.start < current!.before + AGAIN
         seen ||= same
         if (left(candidate) <= 0 || (!same && candidate.start > reach)) continue
         const sooner = next && Math.max(0, candidate.start) - Math.max(0, next.start)
-        if (sooner === null || sooner < 0 || (sooner === 0 && same)) next = candidate
+        if (sooner !== null && (sooner > 0 || (sooner === 0 && !same))) continue
+        next = candidate
+        goesOn = same
       }
       if (known && !seen && !next && now - seenAt < LOST_AFTER_S) return current
       if (!next) return (current = null)
       seenAt = now
       const before = Math.max(0, next.start)
-      const warnedFrom = Math.max(before, next.danger === known ? current!.warnedFrom : 0)
+      const warnedFrom = Math.max(before, goesOn ? current!.warnedFrom : 0)
       return (current = { danger: next.danger, before, left: Math.max(0, next.end), warnedFrom })
     },
   }

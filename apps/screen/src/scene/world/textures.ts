@@ -10,6 +10,7 @@ export function createRandom(seed: number) {
   }
 }
 
+/** A power of two. */
 const NOISE_SIZE = 256
 
 /** Seamless noise: a few grids of random values, from coarse to fine. */
@@ -18,15 +19,21 @@ function createNoise(seed: number, layers: readonly (readonly [cells: number, we
   const result = new Float32Array(NOISE_SIZE * NOISE_SIZE)
   for (const [cells, weight] of layers) {
     const lattice = Float32Array.from({ length: cells * cells }, random)
-    const at = (x: number, y: number) => lattice[(y % cells) * cells + (x % cells)]!
+    // The same for each line and each column: which two values of the lattice, and how far between them.
+    const spans = Array.from({ length: NOISE_SIZE }, (_, pixel) => {
+      const place = (pixel * cells) / NOISE_SIZE
+      const from = Math.floor(place)
+      return { from, to: (from + 1) % cells, share: ramp(0, 1, place - from) }
+    })
     for (let y = 0; y < NOISE_SIZE; y++) {
+      const line = spans[y]!
+      const top = line.from * cells
+      const bottom = line.to * cells
       for (let x = 0; x < NOISE_SIZE; x++) {
-        const u = (x * cells) / NOISE_SIZE
-        const v = (y * cells) / NOISE_SIZE
-        const [left, top] = [Math.floor(u), Math.floor(v)]
-        const across = ramp(0, 1, u - left)
-        const row = (line: number) => mix(at(left, line), at(left + 1, line), across)
-        result[y * NOISE_SIZE + x]! += weight * mix(row(top), row(top + 1), ramp(0, 1, v - top))
+        const { from, to, share } = spans[x]!
+        const above = mix(lattice[top + from]!, lattice[top + to]!, share)
+        const below = mix(lattice[bottom + from]!, lattice[bottom + to]!, share)
+        result[y * NOISE_SIZE + x]! += weight * mix(above, below, line.share)
       }
     }
   }
@@ -37,7 +44,7 @@ function createNoise(seed: number, layers: readonly (readonly [cells: number, we
 export function createAsphaltTexture() {
   const height = createNoise(7, [[8, 0.28], [32, 0.2], [128, 0.3], [256, 0.22]])
   const patches = createNoise(5, [[5, 0.4], [11, 0.3], [23, 0.2], [47, 0.1]])
-  const at = (x: number, y: number) => height[((y + NOISE_SIZE) % NOISE_SIZE) * NOISE_SIZE + ((x + NOISE_SIZE) % NOISE_SIZE)]!
+  const at = (x: number, y: number) => height[(y & (NOISE_SIZE - 1)) * NOISE_SIZE + (x & (NOISE_SIZE - 1))]!
   const data = new Uint8Array(NOISE_SIZE * NOISE_SIZE * 4)
   for (let y = 0; y < NOISE_SIZE; y++) {
     for (let x = 0; x < NOISE_SIZE; x++) {

@@ -37,11 +37,9 @@ export function createSound() {
       // The browser hides the microphone from a page that is not served securely.
       if (!navigator.mediaDevices) return null
       try {
-        const [opened] = await Promise.all([
-          navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }),
-          context.audioWorklet.addModule(workletUrl),
-        ])
-        stream = opened
+        // First: once the microphone is open, nothing may fail before it is ours to close.
+        await context.audioWorklet.addModule(workletUrl)
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
       } catch {
         return null
       }

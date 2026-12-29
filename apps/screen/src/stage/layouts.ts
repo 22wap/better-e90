@@ -60,6 +60,9 @@ export function showsMap({ mapX, mapY, mapWidth, mapHeight }: Layout, x: number,
 /** Where the starting animation begins: the car alone in the middle, no map. */
 export const bootLayout: Layout = { ...layouts.showroom, carX: 960, carY: 360, azimuth: 0, elevation: 0.08, mapOpacity: 0 }
 
+/** The pace of all that glides, car and map alike. */
+export const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
+
 export function mix(from: Layout, to: Layout, progress: number, into: Layout) {
   for (const key of Object.keys(into) as (keyof Layout)[]) into[key] = from[key] + (to[key] - from[key]) * progress
 }

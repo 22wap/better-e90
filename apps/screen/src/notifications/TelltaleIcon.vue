@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { useDoors } from '../car'
+import { useOpenings } from './openings'
 import { openDoors, shapes } from './telltale-shapes'
 import type { TelltaleId } from './telltales'
 
 defineProps<{ id: TelltaleId }>()
 
-const { open } = useDoors()
+const open = useOpenings()
 </script>
 
 <template>

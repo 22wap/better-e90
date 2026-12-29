@@ -52,7 +52,7 @@ async function join(id: string) {
           </button>
         </div>
       </template>
-      <button v-if="status === 'online' && !phone" type="button" class="row" @click="open('settings')">
+      <button v-if="status === 'online' && !phone" type="button" class="row" @click="open('settings', 'phone')">
         <template v-if="bluetooth?.enabled"><Plus />Associer un téléphone</template>
         <template v-else><Settings />Ouvrir les réglages</template>
       </button>

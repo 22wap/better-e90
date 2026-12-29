@@ -15,5 +15,12 @@
     { "at": 93, "inputs": { "alerts.coolantLow": false } },
     { "at": 101, "inputs": { "power.key": "on" } },
     { "at": 104, "inputs": { "power.key": "start" } }
+  ],
+  "expects": [
+    { "at": 20, "shows": [166], "hides": [39, 257] },
+    { "at": 62, "shows": [257], "hides": [39] },
+    { "at": 74, "shows": [39], "signals": { "engine.coolantTemperature": { "min": 118 } } },
+    { "at": 92, "signals": { "engine.state": "stopped" } },
+    { "at": 114, "hides": [39, 166, 257], "signals": { "engine.coolantTemperature": { "max": 105 } } }
   ]
 }

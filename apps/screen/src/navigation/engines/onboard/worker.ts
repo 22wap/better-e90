@@ -2,7 +2,7 @@ import type { Place, Point } from '../../types'
 import { readIndex } from './format'
 import { PlaceBook, type Findings } from './place-book'
 
-export type Question = { id: number; base: string } & ({ find: string; near: Point | null } | { describe: Point })
+export type Question = { id: number } & ({ find: string; near: Point | null } | { describe: Point })
 export type Answer = { id: number } & ({ found: Findings } | { described: Place | null } | { error: string })
 
 async function openBook(base: string) {
@@ -17,13 +17,21 @@ async function openBook(base: string) {
 
 let book: Promise<PlaceBook> | undefined
 
+/** Kept once open. After a failure, the next question tries again. */
+const opened = () =>
+  (book ??= openBook(self.name).catch((error: unknown) => {
+    book = undefined
+    throw error
+  }))
+opened().catch(() => {})
+
 async function answer(question: Question): Promise<Answer> {
   const { id } = question
   try {
-    const opened = await (book ??= openBook(question.base))
+    const places = await opened()
     return 'find' in question
-      ? { id, found: await opened.find(question.find, question.near) }
-      : { id, described: await opened.describe(question.describe) }
+      ? { id, found: await places.find(question.find, question.near) }
+      : { id, described: await places.describe(question.describe) }
   } catch (error) {
     return { id, error: String(error) }
   }

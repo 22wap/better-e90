@@ -24,8 +24,6 @@ export type SceneState = {
   /** °C, null when unknown. */
   outsideTemperature: number | null
   iceRisk: boolean
-  /** False when the car sleeps or the link is lost: the scene settles and dims. */
-  awake: boolean
 }
 
 export type Corner = 'frontLeft' | 'frontRight' | 'rearLeft' | 'rearRight'

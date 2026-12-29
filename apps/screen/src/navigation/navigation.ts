@@ -13,7 +13,7 @@ const RECENT_PLACES = 8
 export function createNavigation(): Navigation {
   const { position, followRoute } = usePosition()
   const { status } = useDevice()
-  const { now: carTime } = useClock()
+  const { now: clock } = useClock()
   const preferences = usePreferences()
 
   function remember(place: Place) {
@@ -32,8 +32,9 @@ export function createNavigation(): Navigation {
       save: trip => (trip ? localStorage.setItem(STORAGE_KEY, JSON.stringify(trip)) : localStorage.removeItem(STORAGE_KEY)),
     },
     started: remember,
-    now: Date.now,
-    clock: () => carTime.value ?? new Date(),
+    now: () => performance.now(),
+    today: Date.now,
+    clock,
   })
 
   watch(status, next => next === 'online' && announce())

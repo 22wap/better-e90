@@ -6,22 +6,27 @@ import { useStage } from '../stage/stage'
 import BaseButton from '../ui/BaseButton.vue'
 import { formatClock, formatDistance, formatTravelTime } from './format'
 import { ANSWER_MS } from './trip-proposal'
+import { usePlaceQuestion } from './use-place-question'
 import { useTripProposal } from './use-trip-proposal'
 
 const { destination, progress } = useNavigation()
-const { proposal, confirmed, road, startsAlone, accept, refuse } = useTripProposal()
+const { question, other, place, kept, accept: keep, keepAs, refuse: refusePlace } = usePlaceQuestion()
+/** What was just kept is said first. */
+const ready = computed(() => !kept.value)
+const { proposal, confirmed, road, startsAlone, accept, refuse } = useTripProposal(ready)
 const { mode } = useStage()
 const { now } = useClock()
 
 const questions = { home: 'Rentrer à la maison ?', work: 'Aller au travail ?' }
 const confirmations = { home: 'En route pour la maison', work: 'En route pour le travail' }
-const arrival = computed(() => road.value && formatClock(new Date((now.value ?? new Date()).getTime() + road.value.duration * 1000)))
+const labels = { home: 'Domicile', work: 'Travail' }
+const arrival = computed(() => road.value && formatClock(new Date(now().getTime() + road.value.duration * 1000)))
 </script>
 
 <!-- The size, the place and the surface of the guidance panel: accepted while rolling, it melts into it. At a standstill it confirms, then goes. -->
 <template>
   <Transition :name="destination && mode === 'drive' ? 'accepted' : 'proposal'">
-    <section v-if="proposal || confirmed" class="proposal" :class="{ over: destination }">
+    <section v-if="proposal || confirmed || question || kept" class="proposal" :class="{ over: destination }">
       <Transition name="page">
         <div v-if="proposal" class="page">
           <div class="words" :class="{ told: road || startsAlone }">
@@ -39,6 +44,24 @@ const arrival = computed(() => road.value && formatClock(new Date((now.value ?? 
             <BaseButton class="no" label="Non" @click="refuse" />
           </div>
           <div class="track"><div class="left" :style="{ animationDuration: `${ANSWER_MS}ms` }" /></div>
+        </div>
+        <div v-else-if="question" class="page">
+          <div class="words" :class="{ told: place }">
+            <p class="question long">Enregistrer ici comme {{ labels[question.to].toLowerCase() }} ?</p>
+            <p class="facts"><span class="address">{{ place?.name }}</span></p>
+          </div>
+          <div class="answers">
+            <button type="button" class="go" @click="keep">{{ labels[question.to] }}</button>
+            <BaseButton v-if="other" class="other" :label="labels[other]" @click="keepAs(other)" />
+            <BaseButton class="no" label="Non" @click="refusePlace" />
+          </div>
+          <div class="track"><div class="left" :style="{ animationDuration: `${ANSWER_MS}ms` }" /></div>
+        </div>
+        <div v-else-if="kept" class="page">
+          <div class="confirmation">
+            <p class="title">{{ labels[kept] }} enregistré</p>
+            <p class="place">{{ place?.name }}</p>
+          </div>
         </div>
         <div v-else-if="confirmed" class="page">
           <div class="confirmation">
@@ -84,6 +107,15 @@ const arrival = computed(() => road.value && formatClock(new Date((now.value ?? 
   transform: translateY(18px);
   transition: transform var(--calm) var(--ease-out);
 }
+.long {
+  font-size: var(--type-value);
+  line-height: 50px;
+}
+.address {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .facts {
   display: flex;
   gap: var(--space-3);
@@ -122,6 +154,12 @@ const arrival = computed(() => road.value && formatClock(new Date((now.value ?? 
 }
 .go:active {
   opacity: 0.7;
+}
+.other {
+  flex: 1;
+  height: 80px;
+  padding: 0;
+  font-size: 28px;
 }
 .no {
   width: 152px;

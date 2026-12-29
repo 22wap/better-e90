@@ -48,12 +48,7 @@ export type Route = {
   /** Seconds. */
   duration: number
   steps: Step[]
-  /** In the order of the road. Empty when the engine does not tell them. */
-  speedLimits: SpeedLimit[]
 }
-
-/** In km/h, from `Route.points[at]` to the next entry. null: OpenStreetMap does not know it. */
-export type SpeedLimit = { at: number; limit: number | null }
 
 /** Computes a road, on board or online. */
 export type RouteEngine = { route(from: Point, heading: number | null, to: Point, options: RouteOptions, signal: AbortSignal): Promise<Route> }
@@ -74,8 +69,6 @@ export type Progress = {
   nextDistance: number
   /** The one right after, when it follows closely. */
   then: Step | null
-  /** km/h on the road being driven, as known by OpenStreetMap: road works and variable signs are not there. */
-  speedLimit: number | null
 }
 
 /**
@@ -88,8 +81,13 @@ export type Progress = {
  */
 export type NavigationStatus = 'idle' | 'computing' | 'ready' | 'guiding' | 'arrived' | 'failed'
 
+/** Why the progress is no longer to be believed: nobody knows where the car is, or it left the road. */
+export type Doubt = 'noPosition' | 'offRoad'
+
 export type Navigation = {
   status: Readonly<Ref<NavigationStatus>>
+  /** null: all is well. */
+  doubt: Readonly<Ref<Doubt | null>>
   /** Where one is being guided to. */
   destination: Readonly<Ref<Place | null>>
   /** A place whose road is only being looked at. */

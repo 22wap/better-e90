@@ -1,3 +1,4 @@
+import { indexBefore } from '../navigation/geometry'
 import type { Point } from '../navigation/types'
 
 const EARTH_AROUND = 40_075_017
@@ -25,10 +26,10 @@ export function createRouteLine(points: Point[]) {
   const flat = (metres: number, index: number) => metres / (EARTH_AROUND * Math.cos(radians(points[index]![1])))
 
   function at(mark: number): Point {
-    const after = marks.findIndex(other => other >= mark)
-    if (after <= 0) return after ? points.at(-1)! : points[0]!
-    const share = (mark - marks[after - 1]!) / (marks[after]! - marks[after - 1]!)
-    const [from, to] = [world[after - 1]!, world[after]!]
+    const index = indexBefore(marks, mark)
+    if (index === points.length - 1) return points[index]!
+    const share = (mark - marks[index]!) / (marks[index + 1]! - marks[index]!)
+    const [from, to] = [world[index]!, world[index + 1]!]
     return fromWorld([from[0] + (to[0] - from[0]) * share, from[1] + (to[1] - from[1]) * share])
   }
 

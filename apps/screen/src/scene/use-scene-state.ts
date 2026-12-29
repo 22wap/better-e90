@@ -1,90 +1,92 @@
-import { computed } from 'vue'
-import { useSignal } from '../car/car'
+import { computed, type Ref } from 'vue'
+import {
+  useDaylight,
+  useDoors,
+  useIndicators,
+  useInteriorLight,
+  useLamps,
+  useMirrors,
+  useMotion,
+  useOutsideTemperature,
+  useRain,
+  useSpeed,
+  useSteering,
+  useWindows,
+  useWipers,
+} from '../car'
 import { useStage } from '../stage/stage'
 import type { SceneState } from './state'
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180
 
-export function useSceneState() {
-  const s = {
-    awake: useSignal('power.awake'),
-    speed: useSignal('drive.speed'),
-    direction: useSignal('drive.direction'),
-    long: useSignal('drive.accelerationLong'),
-    lat: useSignal('drive.accelerationLat'),
-    steering: useSignal('drive.steeringAngle'),
-    frontLeft: useSignal('body.doorFrontLeft'),
-    frontRight: useSignal('body.doorFrontRight'),
-    rearLeft: useSignal('body.doorRearLeft'),
-    rearRight: useSignal('body.doorRearRight'),
-    boot: useSignal('body.boot'),
-    bonnet: useSignal('body.bonnet'),
-    windowFrontLeft: useSignal('body.windowFrontLeft'),
-    windowFrontRight: useSignal('body.windowFrontRight'),
-    windowRearLeft: useSignal('body.windowRearLeft'),
-    windowRearRight: useSignal('body.windowRearRight'),
-    mirrorsFolded: useSignal('body.mirrorsFolded'),
-    parking: useSignal('lights.parking'),
-    lowBeam: useSignal('lights.lowBeam'),
-    highBeam: useSignal('lights.highBeam'),
-    fogFront: useSignal('lights.fogFront'),
-    fogRear: useSignal('lights.fogRear'),
-    brake: useSignal('lights.brake'),
-    reverse: useSignal('lights.reverse'),
-    indicator: useSignal('lights.indicator'),
-    indicatorLit: useSignal('lights.indicatorLit'),
-    interior: useSignal('lights.interior'),
-    wiping: useSignal('environment.wiping'),
-    rain: useSignal('environment.rain'),
-    brightness: useSignal('environment.brightness'),
-    outsideTemperature: useSignal('environment.outsideTemperature'),
-    iceRisk: useSignal('environment.iceRisk'),
-  }
+/** Sensors never stand still. A change under one `step` cannot be seen: it must not wake the scene up. Unknown means 0. */
+const steady = (sensor: Readonly<Ref<number | null>>, step: number) => computed(() => Math.round((sensor.value ?? 0) / step) * step + 0)
+/** m/s² */
+const ACCELERATION_STEP = 0.1
+/** Degrees at the steering wheel. */
+const STEERING_STEP = 1
 
+export function useSceneState() {
+  const { speed, direction } = useSpeed()
+  const { accelerationLong, accelerationLat } = useMotion()
+  const { angle } = useSteering()
+  const doors = useDoors()
+  const windows = useWindows()
+  const { folded } = useMirrors()
+  const lamps = useLamps()
+  const { side, lit } = useIndicators()
+  const { level: interior } = useInteriorLight()
+  const { wiping } = useWipers()
+  const { intensity: rain } = useRain()
+  const { brightness } = useDaylight()
+  const { temperature, iceRisk } = useOutsideTemperature()
   const { movement } = useStage()
 
-  return computed<SceneState>(() => {
-    const lit = (side: 'left' | 'right') => s.indicatorLit.value === true && (s.indicator.value === side || s.indicator.value === 'hazard')
-    const open = (value: boolean | null) => (value ? 1 : 0)
-    const share = (percent: number | null, unknown = 0) => (percent ?? unknown) / 100
-    return {
-      speed: ((s.speed.value ?? 0) / 3.6) * (s.direction.value === 'backward' ? -1 : 1),
-      acceleration: { long: s.long.value ?? 0, lat: s.lat.value ?? 0 },
-      steering: radians(s.steering.value ?? 0),
-      openings: {
-        frontLeft: open(s.frontLeft.value),
-        frontRight: open(s.frontRight.value),
-        rearLeft: open(s.rearLeft.value),
-        rearRight: open(s.rearRight.value),
-        boot: open(s.boot.value),
-        bonnet: open(s.bonnet.value),
-      },
-      windows: {
-        frontLeft: share(s.windowFrontLeft.value),
-        frontRight: share(s.windowFrontRight.value),
-        rearLeft: share(s.windowRearLeft.value),
-        rearRight: share(s.windowRearRight.value),
-      },
-      mirrorsFolded: s.mirrorsFolded.value === true,
-      parked: movement.value === 'parked',
-      lamps: {
-        parking: s.parking.value === true,
-        lowBeam: s.lowBeam.value === true,
-        highBeam: s.highBeam.value === true,
-        fogFront: s.fogFront.value === true,
-        fogRear: s.fogRear.value === true,
-        brake: s.brake.value === true,
-        reverse: s.reverse.value === true,
-        indicatorLeft: lit('left'),
-        indicatorRight: lit('right'),
-      },
-      interiorLight: share(s.interior.value),
-      wiping: s.wiping.value === true,
-      rain: share(s.rain.value),
-      daylight: share(s.brightness.value, 80),
-      outsideTemperature: s.outsideTemperature.value,
-      iceRisk: s.iceRisk.value === true,
-      awake: s.awake.value === true,
-    }
-  })
+  const long = steady(accelerationLong, ACCELERATION_STEP)
+  const lat = steady(accelerationLat, ACCELERATION_STEP)
+  const steering = steady(angle, STEERING_STEP)
+  const blinking = (which: 'left' | 'right') => computed(() => lit.value === true && (side.value === which || side.value === 'hazard'))
+  const indicatorLeft = blinking('left')
+  const indicatorRight = blinking('right')
+  const open = (value: boolean | null) => (value ? 1 : 0)
+  const share = (percent: number | null, unknown = 0) => (percent ?? unknown) / 100
+
+  return computed<SceneState>(() => ({
+    speed: ((speed.value ?? 0) / 3.6) * (direction.value === 'backward' ? -1 : 1),
+    acceleration: { long: long.value, lat: lat.value },
+    steering: radians(steering.value),
+    openings: {
+      frontLeft: open(doors.frontLeft.value),
+      frontRight: open(doors.frontRight.value),
+      rearLeft: open(doors.rearLeft.value),
+      rearRight: open(doors.rearRight.value),
+      boot: open(doors.boot.value),
+      bonnet: open(doors.bonnet.value),
+    },
+    windows: {
+      frontLeft: share(windows.frontLeft.value),
+      frontRight: share(windows.frontRight.value),
+      rearLeft: share(windows.rearLeft.value),
+      rearRight: share(windows.rearRight.value),
+    },
+    mirrorsFolded: folded.value === true,
+    parked: movement.value === 'parked',
+    lamps: {
+      parking: lamps.parking.value === true,
+      lowBeam: lamps.lowBeam.value === true,
+      highBeam: lamps.highBeam.value === true,
+      fogFront: lamps.fogFront.value === true,
+      fogRear: lamps.fogRear.value === true,
+      brake: lamps.brake.value === true,
+      reverse: lamps.reverse.value === true,
+      indicatorLeft: indicatorLeft.value,
+      indicatorRight: indicatorRight.value,
+    },
+    interiorLight: share(interior.value),
+    wiping: wiping.value === true,
+    rain: share(rain.value),
+    daylight: share(brightness.value, 80),
+    outsideTemperature: temperature.value,
+    iceRisk: iceRisk.value === true,
+  }))
 }

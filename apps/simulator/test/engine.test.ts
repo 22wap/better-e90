@@ -68,6 +68,25 @@ test('the feed sends everything once, then only changes at the rate of each sign
   expect(feed.next(engine, noFaults(), 2.11)).toEqual({ 'drive.speed': 11 })
 })
 
+test('numbers wait for the common beat and for a change worth telling, a door does not wait', () => {
+  const engine = setup()
+  const feed = new Feed()
+  engine.step()
+  feed.next(engine, noFaults(), 0)
+  engine.setInput('probe.speed', 10.04)
+  engine.step()
+  engine.force('body.boot', true)
+  engine.force('engine.rpm', 900)
+  expect(feed.next(engine, noFaults(), 1.01)).toEqual({ 'drive.speed': 10, 'engine.rpm': 900, 'body.boot': true })
+  engine.setInput('probe.speed', 10.01)
+  engine.step()
+  expect(feed.next(engine, noFaults(), 1.5)).toBeNull()
+  engine.force('engine.rpm', 910)
+  engine.force('body.boot', false)
+  expect(feed.next(engine, noFaults(), 1.55)).toEqual({ 'body.boot': false })
+  expect(feed.next(engine, noFaults(), 1.6)).toEqual({ 'engine.rpm': 910 })
+})
+
 test('a sleeping car and a missing signal are both sent as null', () => {
   const engine = setup()
   engine.setInput('probe.awake', false)

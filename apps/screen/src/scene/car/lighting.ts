@@ -139,12 +139,13 @@ export function createLighting(rig: CarRig) {
       night += (goal - night) * (1 - Math.exp(-3 * dt))
       if (Math.abs(goal - night) < 0.004) night = goal
       halos.visible = false
-      rig.glows.forEach(({ lamp }, i) => {
-        const value = levels[lamp] * (0.18 + 0.82 * night)
-        level.array[i] = value
+      for (let i = 0; i < count; i++) {
+        const value = Math.fround(levels[rig.glows[i]!.lamp] * (0.18 + 0.82 * night))
         if (value > 0) halos.visible = true
-      })
-      level.needsUpdate = true
+        if (level.array[i] === value) continue
+        level.array[i] = value
+        level.needsUpdate = true
+      }
       const intensity = levels.lowBeam * BEAM.low + levels.highBeam * BEAM.high
       for (const beam of beams) {
         beam.intensity = intensity

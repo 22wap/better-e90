@@ -37,8 +37,8 @@ function player(answer: CommandResult) {
   const scope = effectScope()
   const app = createApp({})
   app.provide(deviceKey, device)
-  const media = app.runWithContext(() => scope.run(useMedia)!)
-  return { media, events, sent, scope }
+  const use = () => app.runWithContext(() => scope.run(useMedia)!)
+  return { media: use(), elsewhere: use(), events, sent, scope }
 }
 
 test('play and pause answer at once, then follow the head unit', async () => {
@@ -57,14 +57,21 @@ test('play and pause answer at once, then follow the head unit', async () => {
   scope.stop()
 })
 
+test('a pause asked by a button of the wheel shows on the screen before the head unit answers', () => {
+  const { media, elsewhere, scope } = player({ ok: true })
+  void elsewhere.toggle()
+  expect(media.playing.value).toBe(false)
+  scope.stop()
+})
+
 test('a refusal puts back what is really playing, and where', async () => {
   const { media, scope } = player({ ok: false, reason: 'unavailable' })
   await media.toggle()
   expect(media.playing.value).toBe(true)
   const asked = media.seek(150)
-  expect(media.elapsed.value).toBe(150)
+  expect(Math.floor(media.elapsed())).toBe(150)
   await asked
-  expect(media.elapsed.value).toBeCloseTo(30, 0)
+  expect(media.elapsed()).toBeCloseTo(30, 0)
   scope.stop()
 })
 

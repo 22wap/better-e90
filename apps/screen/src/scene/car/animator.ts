@@ -14,6 +14,8 @@ const LEAN = { roll: 0.0055, pitch: 0.0035 }
 /** Metres the car sits down per m/s², accelerating or braking. */
 const SQUAT = 0.0012
 const BULB_TIME = 0.09
+const FOLDED = { left: 1, right: 1 }
+const UNFOLDED = { left: 0, right: 0 }
 
 const brightness: Record<Lamp, number> = {
   parking: 1.6,
@@ -83,10 +85,10 @@ export function createAnimator(rig: CarRig) {
   let sweep = 0
 
   /** Moves the parts of a list at constant pace with a soft start and end. */
-  function swing<K>(list: Track<K>[], target: (key: K) => number, distance: number) {
+  function swing<K extends string>(list: Track<K>[], goals: Readonly<Record<K, number>>, distance: number) {
     let moving = false
     for (const track of list) {
-      const goal = target(track.key)
+      const goal = goals[track.key]
       if (track.amount === goal) continue
       track.amount = step(track.amount, goal, distance)
       place(track.mover, MathUtils.smootherstep(track.amount, 0, 1))
@@ -162,8 +164,8 @@ export function createAnimator(rig: CarRig) {
     /** How lit each lamp is at this instant, 0 to 1. */
     levels: levels as Readonly<Record<Lamp, number>>,
     update(state: Readonly<SceneState>, dt: number): boolean {
-      let moving = swing(openings, key => state.openings[key], dt / OPENING_TIME)
-      moving = swing(mirrors, () => (state.mirrorsFolded ? 1 : 0), dt / FOLDING_TIME) || moving
+      let moving = swing(openings, state.openings, dt / OPENING_TIME)
+      moving = swing(mirrors, state.mirrorsFolded ? FOLDED : UNFOLDED, dt / FOLDING_TIME) || moving
       moving = slide(state, dt) || moving
       moving = roll(state.speed, state.steering, dt) || moving
       moving = lean(state.acceleration.long, state.acceleration.lat, dt) || moving

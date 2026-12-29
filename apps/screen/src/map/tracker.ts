@@ -1,4 +1,5 @@
 import type { Position } from '@e90/protocol'
+import { METRES_PER_DEGREE } from '../navigation/geometry'
 
 export type Fix = Pick<Position, 'longitude' | 'latitude' | 'heading' | 'speed'>
 export type Pose = {
@@ -22,7 +23,6 @@ const SHARPEST_TURN = 45
 const COMPARABLE = { min: 0.05, max: 2 }
 const STILL = { metres: 0.05, degrees: 0.1 }
 
-const METRES_PER_DEGREE = 111_195
 const radians = (degrees: number) => (degrees * Math.PI) / 180
 
 /** Shortest way from one direction to another, -180..180. */

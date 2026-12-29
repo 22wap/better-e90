@@ -14,12 +14,13 @@ export const power = defineSystem({
     startAt: text('Date et heure au départ', '2026-01-15T08:30:00'),
     batteryHealth: num('Santé de la batterie', { unit: '%', min: 0, max: 100, default: 90 }),
   },
-  create() {
+  create(mechanics) {
     let cranking = 0
     let idle = SLEEP_AFTER
     return {
       step({ dt, time, get, set, inputs, setInput }) {
         const running = get('engine.state') === 'running'
+        const charging = running && !mechanics.alternatorDead
 
         cranking = inputs.key === 'start' ? cranking + dt : 0
         if (cranking > CRANK_SECONDS && running) setInput('key', 'on')
@@ -43,10 +44,10 @@ export const power = defineSystem({
 
         const load = terminal === 'off' ? 1 : 12 + get('climate.fan') * 3 + (get('lights.lowBeam') ? 10 : 0) + (get('climate.defrostRear') ? 15 : 0)
         const rest = 11.6 + (inputs.batteryHealth / 100) * 1.1
-        const voltage = terminal === 'cranking' && !running ? rest - 2.2 : running ? 14.2 - load * 0.004 : rest - load * 0.008
+        const voltage = terminal === 'cranking' && !running ? rest - 2.2 : charging ? 14.2 - load * 0.004 : rest - load * 0.008
         set('power.batteryVoltage', approach(get('power.batteryVoltage'), voltage, 0.3, dt))
-        set('power.batteryCurrent', terminal === 'cranking' && !running ? -190 : running ? 12 - load * 0.1 : -load)
-        const alternator = running ? load + 20 : 0
+        set('power.batteryCurrent', terminal === 'cranking' && !running ? -190 : charging ? 12 - load * 0.1 : -load)
+        const alternator = charging ? load + 20 : 0
         set('power.alternatorCurrent', alternator)
         set('power.alternatorLoad', (alternator / ALTERNATOR_AMPS) * 100)
         set('power.keyNumber', terminal === 'off' ? 0 : 1)

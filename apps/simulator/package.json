@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "sim": "bun --watch src/main.ts",
-    "web": "vite --host --port 5173",
+    "web": "vite --port 5173",
     "check": "tsc --noEmit",
     "test": "bun test"
   },

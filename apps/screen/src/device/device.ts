@@ -1,6 +1,7 @@
 import type { DeviceCommandName, DeviceCommands, DeviceState, DeviceTopic } from '@e90/protocol'
 import { inject, readonly, ref, shallowRef, type InjectionKey, type Ref, type ShallowRef } from 'vue'
 import type { Link, LinkIdentity, LinkStatus } from '../link/link'
+import { createPlayer } from './player'
 
 export type DeviceLink = Link<Partial<DeviceState>, DeviceCommands>
 
@@ -9,6 +10,7 @@ export type Device = {
   identity: Readonly<Ref<LinkIdentity | null>>
   /** null: the head unit does not offer it right now. */
   topic<T extends DeviceTopic>(topic: T): Readonly<ShallowRef<DeviceState[T]>>
+  player: ReturnType<typeof createPlayer>
   send: DeviceLink['send']
   /** Resolves with the first answer of the head unit. */
   ready: Promise<void>
@@ -44,7 +46,7 @@ export function createDevice(link: DeviceLink): Device {
     },
   })
 
-  return { status: readonly(status), identity, topic: topic => topics[topic], send: link.send, ready, close }
+  return { status: readonly(status), identity, topic: topic => topics[topic], player: createPlayer(topics.media, link.send), send: link.send, ready, close }
 }
 
 export const deviceKey: InjectionKey<Device> = Symbol('device')

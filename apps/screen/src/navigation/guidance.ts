@@ -1,7 +1,7 @@
 import type { Position } from '@e90/protocol'
 import { ref, shallowRef, watch, type Ref } from 'vue'
 import { createTracker } from './tracker'
-import type { Navigation, NavigationStatus, Place, PlaceFinder, Point, Progress, Route, RouteEngine, RouteOptions } from './types'
+import type { Doubt, Navigation, NavigationStatus, Place, PlaceFinder, Point, Progress, Route, RouteEngine, RouteOptions } from './types'
 
 /** Between two requests made without being asked: leaving the road again and again must not flood the engine. */
 const REQUEST_EVERY_MS = 10_000
@@ -12,7 +12,7 @@ const ARRIVED_MS = 8000
 const FORGET_AFTER_MS = 4 * 3_600_000
 const SAVE_EVERY_MS = 60_000
 
-/** A destination on its way, and when it was last being followed. */
+/** A destination on its way, and the date when it was last being followed. */
 export type Trip = { place: Place; seenAt: number }
 
 export type GuidanceNeeds = {
@@ -25,15 +25,19 @@ export type GuidanceNeeds = {
   /** What survives a reload. */
   trip: { load(): Trip | null; save(trip: Trip | null): void }
   started(place: Place): void
+  /** Milliseconds that only go forward: the head unit sets its clock right while driving. */
   now(): number
+  /** The date of the machine, for what is found again after a reload. */
+  today(): number
   /** The time the driver sees, for the arrival: it need not be that of the machine. */
   clock(): Date
 }
 
 export const samePlace = (a: Place, b: Place) => a.longitude === b.longitude && a.latitude === b.latitude
 
-export function createGuidance({ engine, finder, position, options, followRoute, trip, started, now, clock }: GuidanceNeeds) {
+export function createGuidance({ engine, finder, position, options, followRoute, trip, started, now, today, clock }: GuidanceNeeds) {
   const status = ref<NavigationStatus>('idle')
+  const doubt = ref<Doubt | null>(position.value ? null : 'noPosition')
   const destination = shallowRef<Place | null>(null)
   const previewed = shallowRef<Place | null>(null)
   const route = shallowRef<Route | null>(null)
@@ -60,6 +64,7 @@ export function createGuidance({ engine, finder, position, options, followRoute,
     previewed.value = null
     route.value = null
     progress.value = null
+    if (doubt.value === 'offRoad') doubt.value = null
     status.value = 'idle'
   }
 
@@ -97,6 +102,7 @@ export function createGuidance({ engine, finder, position, options, followRoute,
 
   function follow(found: Route) {
     tracker = createTracker(found)
+    progress.value = null
     followRoute(found.points)
     status.value = 'guiding'
     if (position.value) advance(position.value)
@@ -105,6 +111,7 @@ export function createGuidance({ engine, finder, position, options, followRoute,
   function advance(here: Position) {
     if (!tracker) return
     const { progress: next, onRoad, lost, arrived } = tracker.update(here, now() / 1000, clock())
+    doubt.value = onRoad ? null : 'offRoad'
     if (arrived) return arrive(next)
     if (onRoad) {
       progress.value = next
@@ -138,14 +145,19 @@ export function createGuidance({ engine, finder, position, options, followRoute,
   function keepAlive(place: Place) {
     if (now() - seenAt > FORGET_AFTER_MS) return stop()
     if (now() - seenAt < SAVE_EVERY_MS) return
+    seen(place)
+  }
+
+  function seen(place: Place) {
     seenAt = now()
-    trip.save({ place, seenAt })
+    trip.save({ place, seenAt: today() })
   }
 
   watch(
     position,
     here => {
-      if (!here) return
+      if (!here) return void (doubt.value = 'noPosition')
+      if (doubt.value === 'noPosition') doubt.value = null
       if (destination.value && status.value !== 'arrived') keepAlive(destination.value)
       if (waitingForPosition) void compute()
       else advance(here)
@@ -154,15 +166,23 @@ export function createGuidance({ engine, finder, position, options, followRoute,
     { flush: 'sync' },
   )
 
+  // Another choice of roads is for the current trip too.
+  watch(
+    () => Object.values(options()),
+    () => {
+      if (status.value !== 'idle' && status.value !== 'arrived') void compute()
+    },
+  )
+
   const saved = trip.load()
-  if (saved && now() - saved.seenAt <= FORGET_AFTER_MS) {
-    seenAt = saved.seenAt
+  if (saved && today() - saved.seenAt <= FORGET_AFTER_MS) {
     destination.value = saved.place
     void compute()
   }
 
   const navigation: Navigation = {
     status,
+    doubt,
     destination,
     previewed,
     route,
@@ -177,8 +197,7 @@ export function createGuidance({ engine, finder, position, options, followRoute,
       if (!looked) stop()
       previewed.value = null
       destination.value = place
-      seenAt = now()
-      trip.save({ place, seenAt })
+      seen(place)
       started(place)
       if (known) route.value = known
       if (route.value) follow(route.value)

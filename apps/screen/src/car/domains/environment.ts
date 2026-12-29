@@ -1,5 +1,4 @@
-import { computed } from 'vue'
-import { useCommand, useSignal } from '../car'
+import { useSignal } from '../car'
 
 export function useOutsideTemperature() {
   return {
@@ -9,27 +8,10 @@ export function useOutsideTemperature() {
 }
 
 /** Intensity in %. */
-export function useRain() {
-  const intensity = useSignal('environment.rain')
-  return { intensity, raining: computed(() => (intensity.value === null ? null : intensity.value > 0)) }
-}
+export const useRain = () => ({ intensity: useSignal('environment.rain') })
 
-export function useWipers() {
-  const run = useCommand('environment.wipe')
-  return {
-    mode: useSignal('environment.wipers'),
-    /** Blades moving right now, unlike `mode` which is what the stalk asks for. */
-    wiping: useSignal('environment.wiping'),
-    washer: useSignal('environment.washer'),
-    wipeOnce: () => run({}),
-  }
-}
+/** The blades moving right now, whatever the stalk asks for. */
+export const useWipers = () => ({ wiping: useSignal('environment.wiping') })
 
-/** Brightness and sun in %. */
-export function useDaylight() {
-  return {
-    brightness: useSignal('environment.brightness'),
-    sun: useSignal('environment.sun'),
-    night: useSignal('environment.night'),
-  }
-}
+/** Brightness in %. */
+export const useDaylight = () => ({ brightness: useSignal('environment.brightness') })

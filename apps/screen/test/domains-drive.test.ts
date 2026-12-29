@@ -4,7 +4,8 @@ import { createSSRApp } from 'vue'
 import { carKey, createCar } from '../src/car/car'
 import { useAlerts } from '../src/car/domains/alerts'
 import { useGear } from '../src/car/domains/drive'
-import { useEngine, useStopStart, useTurbo, useWarmUp } from '../src/car/domains/engine'
+import { useEngine, useTurbo } from '../src/car/domains/engine'
+import { useIgnition } from '../src/car/domains/power'
 import { useFuel } from '../src/car/domains/trip'
 import type { LinkEvents } from '../src/link/link'
 
@@ -58,19 +59,6 @@ test('power reads 143 ch for the 105 kW of a 318d', () => {
   expect(engine.powerCh.value).toBe(0)
 })
 
-test('warm-up trusts oil, and coolant only when oil is unknown', () => {
-  const { used: warmUp, give } = withCar(useWarmUp)
-  expect(warmUp.state.value).toBeNull()
-  give({ 'engine.coolantTemperature': 90 })
-  expect(warmUp.state.value).toBe('ready')
-  give({ 'engine.oilTemperature': 0 })
-  expect(warmUp.state.value).toBe('cold')
-  give({ 'engine.oilTemperature': 60 })
-  expect(warmUp.state.value).toBe('warming')
-  give({ 'engine.oilTemperature': 95 })
-  expect(warmUp.state.value).toBe('ready')
-})
-
 test('an empty tank is 0, an unknown one is not', () => {
   const { used: fuel, give } = withCar(useFuel)
   expect(fuel.share.value).toBeNull()
@@ -90,7 +78,6 @@ test('alerts come most severe first and keep the numbers we cannot name', () => 
   expect(alerts.list.value).toBeNull()
   give({ 'alerts.checkControl': [] })
   expect(alerts.list.value).toEqual([])
-  expect(alerts.worst.value).toBeNull()
 
   give({ 'alerts.checkControl': [info, unknown] })
   expect(alerts.list.value!.map(alert => alert.number)).toEqual([unknown, info])
@@ -98,20 +85,21 @@ test('alerts come most severe first and keep the numbers we cannot name', () => 
 
   give({ 'alerts.checkControl': [info, unknown, stop] })
   expect(alerts.list.value![0]).toMatchObject({ number: stop, label: checkControl[stop]!.label })
-  expect(alerts.worst.value).toBe('stop')
 })
 
-test('stop-start has no blocker to show when the car gives an empty reason', () => {
-  const { used: stopStart, give } = withCar(useStopStart)
-  give({ 'engine.stopStartBlocker': 'Moteur froid' })
-  expect(stopStart.blocker.value).toBe('Moteur froid')
-  give({ 'engine.stopStartBlocker': '' })
-  expect(stopStart.blocker.value).toBeNull()
+test('an order to stop known only by its own signal is an alert like the others, and told once', () => {
+  const { used: alerts, give } = withCar(useAlerts)
+  give({ 'alerts.oilPressureLow': true })
+  expect(alerts.list.value!.map(({ number, severity }) => [number, severity])).toEqual([[212, 'stop']])
+  give({ 'alerts.checkControl': [212] })
+  expect(alerts.list.value).toHaveLength(1)
 })
 
-test('a refused stop-start change says why and leaves the shown state to the car', async () => {
-  const { used: stopStart, give } = withCar(useStopStart)
-  give({ 'engine.stopStartEnabled': true })
-  expect(await stopStart.set(false)).toEqual({ ok: false, reason: 'unavailable' })
-  expect(stopStart.enabled.value).toBe(true)
+test('an ignition the car does not tell is unknown, not off', () => {
+  const { used: ignition, give } = withCar(useIgnition)
+  expect(ignition.on.value).toBeNull()
+  expect(ignition.awake.value).toBeNull()
+  give({ 'power.terminal': 'accessory', 'power.awake': true })
+  expect(ignition.on.value).toBe(false)
+  expect(ignition.awake.value).toBe(true)
 })

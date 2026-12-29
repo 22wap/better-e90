@@ -1,0 +1,69 @@
+.trial-results {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  grid-template-columns: 560px 1fr;
+  gap: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  background: var(--background);
+}
+.trial-results .headline {
+  font-size: var(--type-hero);
+  font-weight: 600;
+  line-height: 0.95;
+}
+.trial-results .headline span {
+  margin-left: var(--space-2);
+  font-size: var(--type-title);
+  font-weight: 500;
+}
+.trial-results .missed {
+  margin-bottom: var(--space-3);
+  font-size: var(--type-title);
+}
+.trial-results .fact {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.trial-results dt {
+  color: var(--text-dim);
+  font-size: var(--type-caption);
+}
+.trial-results dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+.trial-results table {
+  align-self: start;
+  border-collapse: collapse;
+  font-size: 32px;
+}
+.trial-results tr + tr {
+  border-top: 1px solid var(--line);
+}
+.trial-results th,
+.trial-results td {
+  height: 46px;
+  padding: 0;
+  text-align: right;
+}
+.trial-results th {
+  font-weight: 400;
+}
+.trial-results th:first-child {
+  text-align: left;
+}
+.trial-results tr:first-child th {
+  color: var(--text-dim);
+  font-size: var(--type-caption);
+}
+.trial-results td {
+  font-weight: 500;
+}
+.trial-results .poor {
+  color: var(--amber);
+}

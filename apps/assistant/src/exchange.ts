@@ -105,6 +105,7 @@ export function createExchange(service: Service, screen: Screen) {
       case 'session.updated':
         clearTimeout(patience)
         ready = true
+        screen.event({ type: 'ready' })
         return waiting.splice(0).forEach(text => socket!.send(text))
       case 'input_audio_buffer.speech_started':
         words?.drop()

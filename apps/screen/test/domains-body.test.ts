@@ -1,8 +1,8 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test'
-import type { CommandResult, SignalPatch } from '@e90/protocol'
+import type { SignalPatch } from '@e90/protocol'
 import { createApp, effectScope } from 'vue'
 import { carKey, createCar } from '../src/car/car'
-import { useDoors, useLock, useWindows } from '../src/car/domains/body'
+import { useDoors } from '../src/car/domains/body'
 import { useConsoleButtons, useWheelButton, type ButtonEvent, type ConsoleButton, type WheelButton } from '../src/car/domains/controls'
 import type { LinkEvents } from '../src/link/link'
 
@@ -11,9 +11,8 @@ const fakeClock = () => spyOn(performance, 'now').mockImplementation(() => now)
 afterEach(() => void mock.restore())
 
 /** Runs `setup` as a component would, against a car driven by hand. */
-function mount<T>(setup: () => T, answer: CommandResult = { ok: true }) {
+function mount<T>(setup: () => T) {
   let events!: LinkEvents<SignalPatch>
-  const sent: unknown[] = []
   const app = createApp({})
   app.provide(
     carKey,
@@ -22,17 +21,14 @@ function mount<T>(setup: () => T, answer: CommandResult = { ok: true }) {
         events = given
         return () => {}
       },
-      async send(name, args) {
-        sent.push([name, args])
-        return answer
-      },
+      send: async () => ({ ok: true }),
       ping: async () => null,
     }),
   )
   events.status('online')
   const scope = effectScope()
   const result = app.runWithContext(() => scope.run(setup)!)
-  return { result, events, sent, unmount: () => scope.stop() }
+  return { result, events, unmount: () => scope.stop() }
 }
 
 function mountWheel() {
@@ -114,18 +110,4 @@ test('open doors are listed, and "all closed" is only claimed when every door is
   events.values({ 'body.boot': true, 'body.doorRearLeft': true, 'body.bonnet': null })
   expect(doors.open.value).toEqual(['rearLeft', 'boot'])
   expect(doors.anyOpen.value).toBe(true)
-})
-
-test('moving a window asks the car for that window and that move', async () => {
-  const { result: windows, sent } = mount(useWindows)
-  await windows.move('rearLeft', 'close')
-  expect(sent).toEqual([['body.moveWindow', { window: 'rearLeft', action: 'close' }]])
-})
-
-test('a refused unlock says why and leaves the lock as the car reports it', async () => {
-  const { result: lock, events, sent } = mount(useLock, { ok: false, reason: 'moving' })
-  events.values({ 'body.lock': 'secured' })
-  expect(await lock.unlockDriver()).toEqual({ ok: false, reason: 'moving' })
-  expect(sent).toEqual([['body.lock', { action: 'unlockDriver' }]])
-  expect(lock.locked.value).toBe(true)
 })

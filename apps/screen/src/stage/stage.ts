@@ -1,18 +1,28 @@
 import { computed, inject, onScopeDispose, reactive, readonly, ref, shallowRef, watch, type ComputedRef, type InjectionKey, type Ref, type ShallowRef } from 'vue'
 import { useDisplay } from '../device'
-import { useCar, useHandbrake, useIgnition, useSpeed } from '../car'
+import { useEngine, useHandbrake, useIgnition, useLock, useSpeed } from '../car'
 import { usePreferences } from '../preferences/preferences'
-import { bootFrame, type BootFrame } from './boot'
-import { bootLayout, layouts, mix, type HomeMode, type Layout } from './layouts'
+import { bootFrame, LOGO_ALONE, type BootFrame } from './boot'
+import { bootLayout, ease, layouts, mix, type HomeMode, type Layout } from './layouts'
+import { createLighting, type Light } from './lighting'
 import { createMovement, type Movement } from './movement'
 
 export type AppName = 'media' | 'data' | 'settings'
 
-/** off: display out. boot: the starting animation is playing, it cannot be skipped. home: car and map. app: one full-screen app. */
+/**
+ * - off: a black screen, as long as the ignition has not been switched on, or with the display out. Nothing may run but what gets ready.
+ * - boot: the starting animation is playing, it cannot be skipped
+ * - home: car and map
+ * - app: one full-screen app
+ */
 export type Phase = 'off' | 'boot' | 'home' | 'app'
 
 export type Stage = {
   phase: ComputedRef<Phase>
+  /** The key is gone: the light goes down, then `phase` is off. */
+  fading: ComputedRef<boolean>
+  /** The car and the map are there. Until then they prepare themselves, even with `phase` at off. */
+  prepared: ComputedRef<boolean>
   movement: Readonly<Ref<Movement>>
   mode: ComputedRef<HomeMode>
   app: Readonly<Ref<AppName | null>>
@@ -28,25 +38,24 @@ export type Stage = {
   layout: Readonly<Layout>
   /** Called at each step of a transition, and once at the start. */
   onLayout(listener: (layout: Readonly<Layout>) => void): void
-  /** Without a `view`, the app opens on the page it was left on. */
+  /** Without a `view`, the app opens on the page it was left on. Nothing opens in the dark nor over the starting animation. */
   open(app: AppName, view?: string): void
   goHome(): void
   /** To choose where to go. Only at a standstill: when rolling, brings the home back and nothing more. */
   openPlan(): void
   /** Ends the current transition at once. */
   skip(): void
-  /** The 3D car has its first picture: the starting animation waits for it. */
+  /** The 3D car has its first picture, the map its first complete one: the starting animation waits for both. */
   carReady(): void
+  mapReady(): void
   /** Plays the starting animation again, from anywhere. */
   replayBoot(): void
 }
 
 export const TRANSITION_MS = 1100
 const TICK_MS = 250
-/** The starting animation holds for the 3D car, but a car that never comes must not leave the screen black. */
-const CAR_WAIT_MS = 4000
-
-const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
+/** The starting animation holds for the car and the map: without them it would freeze. Both also say so when they fail, this is only for one that hangs. */
+const PREPARATION_MS = 15_000
 
 /** The 3D car is only worth its place when the real one stands still. */
 export function homeMode(movement: Movement, planning: boolean): HomeMode {
@@ -59,17 +68,41 @@ export function homeMode(movement: Movement, planning: boolean): HomeMode {
 export function createStage(): Stage {
   const { displayed: speed } = useSpeed()
   const { engaged: handbrake } = useHandbrake()
-  const { status } = useCar()
-  const { on: ignition } = useIgnition()
-  const { on: lit } = useDisplay()
+  const { terminal, awake, on: ignition } = useIgnition()
+  const { running } = useEngine()
+  const { locked } = useLock()
+  const { on: displayed } = useDisplay()
   const preferences = usePreferences()
+
+  const lighting = createLighting()
+  const light = ref<Light>('dark')
+  let later: ReturnType<typeof setTimeout> | undefined
+
+  function followKey() {
+    clearTimeout(later)
+    const input = { terminal: terminal.value, running: running.value, awake: awake.value, locked: locked.value }
+    const { light: next, again } = lighting.update(input, performance.now() / 1000)
+    light.value = next
+    if (again !== null) later = setTimeout(followKey, again * 1000)
+  }
+  watch([terminal, running, awake, locked], followKey, { immediate: true })
+
+  const lit = computed(() => light.value !== 'dark' && displayed.value)
 
   const detector = createMovement()
   const movement = ref<Movement>('parked')
-  const timer = setInterval(() => {
-    const input = { speed: speed.value, handbrake: handbrake.value === true, ignition: status.value === 'online' ? ignition.value : null }
-    movement.value = detector.update(input, performance.now() / 1000)
-  }, TICK_MS)
+  watch(
+    lit,
+    (on, _, onCleanup) => {
+      if (!on) return
+      const timer = setInterval(() => {
+        const input = { speed: speed.value, handbrake: handbrake.value === true, ignition: ignition.value }
+        movement.value = detector.update(input, performance.now() / 1000)
+      }, TICK_MS)
+      onCleanup(() => clearInterval(timer))
+    },
+    { immediate: true },
+  )
 
   const app = ref<AppName | null>(null)
   const views = reactive<Record<AppName, string | null>>({ media: null, data: null, settings: null })
@@ -83,9 +116,14 @@ export function createStage(): Stage {
   const layout: Layout = { ...layouts[mode.value] }
   const from: Layout = { ...layout }
   const moving = ref(false)
+  const carIsReady = ref(false)
+  const mapIsReady = ref(false)
+  const prepared = computed(() => carIsReady.value && mapIsReady.value)
   let startedAt = 0
-  let carIsReady = false
   let askedAt = 0
+  let holding = false
+  /** The map was touched while the car was still settling: a touch is never lost, it is answered at the end. */
+  let planAsked = false
   let bootEnd: HomeMode = 'showroom'
   let frame = 0
 
@@ -107,7 +145,10 @@ export function createStage(): Stage {
   }
 
   function start(now: number) {
-    if (!carIsReady && now - askedAt < CAR_WAIT_MS) startedAt = now
+    if (holding) {
+      startedAt = Math.max(startedAt, now - LOGO_ALONE * 1000)
+      holding = !prepared.value && now - askedAt < PREPARATION_MS
+    }
     const next = bootFrame((now - startedAt) / 1000)
     // Chosen once and for all when the car starts to settle: it goes straight to its place, even when already driving.
     if (next.settle === 0) bootEnd = mode.value
@@ -117,6 +158,7 @@ export function createStage(): Stage {
     publish()
     revealed.value = next.revealed
     boot.value = next.done ? null : next
+    if (next.done && planAsked) openPlan()
     if (!next.done) frame = requestAnimationFrame(start)
     // The mode may have changed in the meantime.
     else glideHome()
@@ -135,16 +177,25 @@ export function createStage(): Stage {
   }
 
   function goHome() {
+    planAsked = false
     app.value = null
     planning.value = false
   }
 
+  function openPlan() {
+    app.value = null
+    planAsked = boot.value !== null && revealed.value
+    planning.value = lit.value && !boot.value && movement.value !== 'rolling'
+  }
+
   function playBoot() {
     goHome()
-    revealed.value = false
-    boot.value = bootFrame(0)
-    askedAt = performance.now()
-    run(start)
+    cancelAnimationFrame(frame)
+    startedAt = askedAt = performance.now()
+    holding = true
+    moving.value = true
+    // At once, or the car would show for one picture where it stood before.
+    start(startedAt)
   }
 
   watch(movement, now => {
@@ -152,7 +203,7 @@ export function createStage(): Stage {
   })
 
   watch(mode, () => {
-    if (!boot.value) glideHome()
+    if (lit.value && !boot.value) glideHome()
   })
 
   watch(
@@ -162,6 +213,7 @@ export function createStage(): Stage {
       cancelAnimationFrame(frame)
       goHome()
       boot.value = null
+      moving.value = false
       revealed.value = on
       if (on) glideHome()
     },
@@ -169,12 +221,14 @@ export function createStage(): Stage {
   )
 
   onScopeDispose(() => {
-    clearInterval(timer)
+    clearTimeout(later)
     cancelAnimationFrame(frame)
   })
 
   return {
     phase,
+    fading: computed(() => light.value === 'fading'),
+    prepared,
     movement: readonly(movement),
     mode,
     app: readonly(app),
@@ -189,17 +243,16 @@ export function createStage(): Stage {
       listener(layout)
     },
     open(name, view) {
+      if (boot.value || !lit.value) return
       goHome()
       app.value = name
       if (view !== undefined) views[name] = view
     },
     goHome,
-    openPlan() {
-      app.value = null
-      planning.value = !boot.value && movement.value !== 'rolling'
-    },
+    openPlan,
     skip,
-    carReady: () => void (carIsReady = true),
+    carReady: () => void (carIsReady.value = true),
+    mapReady: () => void (mapIsReady.value = true),
     replayBoot: playBoot,
   }
 }

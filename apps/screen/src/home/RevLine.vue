@@ -9,14 +9,15 @@ const FULL_WIDTH = 1816
 const MAX_RPM = 5500
 
 const { rpm } = useEngine()
-const fill = computed(() => ({ transform: `scaleX(${(rpm.value ?? 0) / MAX_RPM})` }))
+/** To the nearest pixel: an engine that idles never quite stands still. */
+const fill = computed(() => `scaleX(${Math.round(((rpm.value ?? 0) / MAX_RPM) * FULL_WIDTH) / FULL_WIDTH})`)
 const markAt = (thousand: number) => ({ transform: `translateX(${(thousand * 1000 * width) / MAX_RPM}px)` })
 </script>
 
 <template>
   <div class="revs">
-    <div class="track glides" :style="{ transform: `scaleX(${width / FULL_WIDTH})` }"><div class="fill" :style="fill" /></div>
-    <span v-for="thousand in 5" :key="thousand" class="mark glides" :style="markAt(thousand)">{{ thousand }}</span>
+    <div class="track glides" :style="{ transform: `scaleX(${width / FULL_WIDTH})` }"><div class="fill" :style="{ transform: fill }" /></div>
+    <span v-for="thousand in 5" :key="thousand" v-memo="[width]" class="mark glides" :style="markAt(thousand)">{{ thousand }}</span>
   </div>
 </template>
 

@@ -1,5 +1,5 @@
 import type { Position } from '@e90/protocol'
-import { distancesAlong, headingGap, projectOn } from './geometry'
+import { distancesAlong, headingGap, indexBefore, projectOn } from './geometry'
 import type { Progress, Route } from './types'
 
 /** Metres away from the road that count as having left it, unless the position itself is vague. */
@@ -35,7 +35,7 @@ export type Tracking = {
 
 /** Follows the car along one route. Seconds everywhere. */
 export function createTracker(route: Route) {
-  const { points, steps, speedLimits } = route
+  const { points, steps } = route
   const marks = distancesAlong(points)
   const total = marks.at(-1)!
   /** Seconds left from each step to the end, as forecast. */
@@ -55,14 +55,7 @@ export function createTracker(route: Route) {
 
   function closest(from: number, to: number, here: Position, expected: number) {
     let best = { along: from, offset: Infinity, heading: 0, score: Infinity }
-    let low = 0
-    let high = marks.length - 1
-    while (low < high) {
-      const middle = (low + high + 1) >> 1
-      if (marks[middle]! <= from) low = middle
-      else high = middle - 1
-    }
-    for (let i = low; i < points.length - 1 && marks[i]! <= to; i++) {
+    for (let i = indexBefore(marks, from); i < points.length - 1 && marks[i]! <= to; i++) {
       const { share, offset, heading } = projectOn(points[i]!, points[i + 1]!, [here.longitude, here.latitude])
       const at = marks[i]! + share * (marks[i + 1]! - marks[i]!)
       const against = here.heading !== null && here.speed > HEADING_SPEED && headingGap(here.heading, heading) > 90
@@ -104,7 +97,6 @@ export function createTracker(route: Route) {
       next,
       nextDistance: Math.max(0, marks[next.at]! - along),
       then: after && marks[after.at]! - marks[next.end]! <= THEN_WITHIN ? after : null,
-      speedLimit: speedLimits.findLast(({ at }) => marks[at]! <= along)?.limit ?? null,
     }
   }
 

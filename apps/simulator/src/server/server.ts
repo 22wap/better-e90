@@ -8,13 +8,23 @@ import type { Scenario } from '../scenario/scenario'
 import type { PanelMessage, SimulatorMessage } from './control'
 import { Endpoint, type Door, type Socket } from './endpoint'
 import { Feed, noFaults } from './feed'
+import { readPanelMessage } from './panel-message'
 
 const PANEL_HZ = 10
 /** After a long stall (laptop asleep), skip the lost time instead of simulating it all at once. */
 const MAX_CATCH_UP = 0.25
 const MAX_PACE = 60
 
-export function startServer(port: number, scenarios: Record<string, Scenario>) {
+/** A page from elsewhere must not drive the car behind the driver's back. Programs give no origin. */
+function isOurs(request: Request) {
+  const origin = request.headers.get('origin')
+  if (origin === null) return true
+  if (!URL.canParse(origin)) return false
+  const { hostname } = new URL(origin)
+  return hostname === new URL(request.url).hostname || hostname === 'localhost' || hostname === '127.0.0.1'
+}
+
+export function startServer(port: number, scenarios: Record<string, Scenario>, hostname = '127.0.0.1') {
   const engine = new Engine(systems)
   const player = new ScenarioPlayer(engine, scenarios)
   const headUnit = new HeadUnit()
@@ -80,7 +90,7 @@ export function startServer(port: number, scenarios: Record<string, Scenario>) {
         player.stop()
         return engine.reset()
       case 'pace':
-        pace = Math.min(MAX_PACE, Math.max(0, message.factor))
+        pace = Math.min(MAX_PACE, message.factor)
         return
       case 'link':
         faults = message.faults
@@ -104,7 +114,7 @@ export function startServer(port: number, scenarios: Record<string, Scenario>) {
       }
       socket.send(JSON.stringify(describe))
     },
-    message: (_socket, message) => onPanel(message as PanelMessage),
+    message: (_socket, message) => onPanel(readPanelMessage(message)),
     close: socket => void panels.delete(socket),
   }
   const doors = new Map<string, Door>([
@@ -115,7 +125,9 @@ export function startServer(port: number, scenarios: Record<string, Scenario>) {
 
   const server = Bun.serve<Socket['data']>({
     port,
+    hostname,
     fetch(request, server) {
+      if (!isOurs(request)) return new Response(null, { status: 403 })
       const path = new URL(request.url).pathname
       const door = doors.get(path)
       if (!door) return new Response('not found', { status: 404 })

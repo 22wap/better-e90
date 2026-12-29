@@ -12,7 +12,7 @@ import {
 } from 'three'
 
 const SIZE = { width: 256, height: 128 }
-const LEVEL = { night: 0.7, day: 1.15, driving: 0.75, asleep: 0.55 }
+const LEVEL = { night: 0.7, day: 1.15, driving: 0.75 }
 
 /** A light card: bright within `half` of its centre, with a soft edge. */
 const card = (value: number, half: number, edge: number) => 1 - MathUtils.smoothstep(Math.abs(value), half - edge, half + edge)
@@ -67,12 +67,14 @@ export function createStudio(car: Object3D) {
   for (const material of materials) material.envMap = texture
 
   let level = 0
+  let shown = -1
   return {
-    update({ daylight, parked, awake }: { daylight: number; parked: boolean; awake: boolean }, dt: number): boolean {
-      const goal = MathUtils.lerp(LEVEL.night, LEVEL.day, daylight) * (awake ? 1 : LEVEL.asleep) * (parked ? 1 : LEVEL.driving)
+    update({ daylight, parked }: { daylight: number; parked: boolean }, dt: number): boolean {
+      const goal = MathUtils.lerp(LEVEL.night, LEVEL.day, daylight) * (parked ? 1 : LEVEL.driving)
       level += (goal - level) * (1 - Math.exp(-3 * dt))
       if (Math.abs(goal - level) < 0.004) level = goal
-      for (const material of materials) material.envMapIntensity = level
+      if (level !== shown) for (const material of materials) material.envMapIntensity = level
+      shown = level
       return level !== goal
     },
     dispose: () => texture.dispose(),

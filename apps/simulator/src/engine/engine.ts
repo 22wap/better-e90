@@ -35,7 +35,7 @@ export class Engine {
     this.time = 0
     this.forced.clear()
     this.values = Object.fromEntries(signalKeys.map(key => [key, signals[key].default])) as SignalValues
-    const mechanics: Mechanics = { drivetrain: createDrivetrain() }
+    const mechanics: Mechanics = { drivetrain: createDrivetrain(), alternatorDead: false }
     this.running = this.systems.map(system => {
       const inputs = Object.fromEntries(Object.entries(system.inputs).map(([key, field]) => [key, field.default]))
       const context: Context<any> = {

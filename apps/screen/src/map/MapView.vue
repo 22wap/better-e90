@@ -44,6 +44,12 @@ const { beside, estimated, heading, located, credited, press, drag, lift } = use
 .canvas {
   position: absolute;
   inset: 0;
+  cursor: grab;
+}
+/* All it needs from the style sheet of MapLibre. */
+.canvas :deep(canvas) {
+  position: absolute;
+  inset: 0;
 }
 /* The far end of the road melts into the dark. */
 .horizon {

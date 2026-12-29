@@ -8,7 +8,7 @@ import { createDevice, deviceKey } from '../src/device/device'
 import type { LinkEvents } from '../src/link/link'
 import { navigationKey, type Navigation, type Place } from '../src/navigation/types'
 import { defaultPreferences, usePreferences } from '../src/preferences/preferences'
-import { stageKey, type AppName, type Stage } from '../src/stage/stage'
+import { stageKey, type AppName, type Phase, type Stage } from '../src/stage/stage'
 
 const memory = new Map<string, string>()
 globalThis.localStorage ??= {
@@ -29,6 +29,7 @@ afterEach(() => scope.stop())
 function mount<T>(setup: () => T) {
   const did: string[] = []
   const app = ref<AppName | null>(null)
+  const phase = ref<Phase>('home')
   let car!: LinkEvents<SignalPatch>
   let device!: LinkEvents<Partial<DeviceState>>
   const send = async (name: string): Promise<CommandResult> => (did.push(name), { ok: true })
@@ -40,6 +41,7 @@ function mount<T>(setup: () => T) {
   host.provide(navigationKey, { start: ({ name }: Place) => did.push(`start ${name}`) } as unknown as Navigation)
   host.provide(stageKey, {
     app,
+    phase,
     open(name: AppName, view?: string) {
       app.value = name
       did.push(view === undefined ? `open ${name}` : `open ${name} ${view}`)
@@ -57,7 +59,7 @@ function mount<T>(setup: () => T) {
   device.values({ display: { on: true, brightness: 80 } })
   scope = effectScope()
   const result = host.runWithContext(() => scope.run(setup)!)
-  return { result, did, car, device }
+  return { result, did, phase, car, device }
 }
 
 test('the screens follow each other in a ring, the home among them', () => {
@@ -95,6 +97,20 @@ test('a wheel button opens the very page it was set to, and the targets know its
   expect(label()).toBe('Moteur')
   usePages().value.find(({ id }) => id === 3)!.name = 'Turbo'
   expect(label()).toBe('Turbo')
+})
+
+test('on a dark screen the music obeys, and the rest only lights it when it can be', () => {
+  const { did, phase, car, device } = mount(useButtons)
+  phase.value = 'off'
+  device.values({ display: { on: false, brightness: 80 } })
+  usePreferences().buttons.wheelVoice = { do: 'open', app: 'data', view: null }
+  car.values({ 'controls.wheelButton': 'voice' })
+  car.values({ 'controls.wheelButton': 'next' })
+  expect(did).toEqual(['display.turn', 'media.next'])
+  // Black without the ignition.
+  device.values({ display: { on: true, brightness: 80 } })
+  car.values({ 'controls.wheelButton': 'voice', 'controls.console4': true })
+  expect(did).toHaveLength(2)
 })
 
 test('while the buttons are being set, a press only says which one it is', () => {

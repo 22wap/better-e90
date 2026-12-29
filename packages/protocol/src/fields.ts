@@ -47,6 +47,9 @@ export const text = (label: string, initial = '') => ({ kind: 'text' as const, l
 export const numbers = (label: string) => ({ kind: 'numbers' as const, label, default: [] as readonly number[] })
 export const texts = (label: string) => ({ kind: 'texts' as const, label, default: [] as readonly string[] })
 
+/** The number to send: no finer than what the field promises, so that a trembling value is not a new one. */
+export const atStep = ({ step }: { step: number }, value: number) => Number((Math.round(value / step) * step).toFixed(3))
+
 /** Returns why `value` does not fit `field`, or null when it does. */
 export function fieldError(field: Field, value: unknown): string | null {
   switch (field.kind) {

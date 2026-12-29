@@ -23,11 +23,13 @@ export type AssistantRequest =
  * - offline: the service cannot be reached
  * - refused: the service does not want this key or this model
  * - failed: it broke on the way
- * - limit: the exchange lasted too long, or too many are open
+ * - limit: the exchange lasted too long, or there are too many: at once, this hour or today
  */
 export type AssistantProblem = 'notConfigured' | 'offline' | 'refused' | 'failed' | 'limit'
 
 export type AssistantEvent =
+  /** The service is there. */
+  | { type: 'ready' }
   /** The driver starts or stops speaking. */
   | { type: 'speech'; speaking: boolean }
   /** All the words of this turn so far: the last ones may still change until `final`. */
@@ -39,5 +41,9 @@ export type AssistantEvent =
   | { type: 'replied' }
   | { type: 'problem'; problem: AssistantProblem }
 
-/** What `GET /status` answers. */
-export type AssistantStatus = { state: 'ready' | Extract<AssistantProblem, 'notConfigured' | 'offline' | 'refused'>; model: string }
+/** What `GET /status` answers. `transcriptionModel`: the one that writes the words of the driver, null when the service refuses them all. */
+export type AssistantStatus = {
+  state: 'ready' | Extract<AssistantProblem, 'notConfigured' | 'offline' | 'refused'>
+  model: string
+  transcriptionModel: string | null
+}

@@ -9,6 +9,18 @@ export type Scenario = {
   /** Seconds. */
   duration: number
   steps: Step[]
+  /** What makes it worth playing: the tests check it. */
+  expects?: Expectation[]
+}
+
+export type Expectation = {
+  /** Seconds since the start, in order. */
+  at: number
+  /** Check-control numbers that are shown, and that are not. */
+  shows?: number[]
+  hides?: number[]
+  /** Exact values, or a range for numbers. */
+  signals?: Record<string, AnyValue | { min?: number; max?: number }>
 }
 
 export type Step = {

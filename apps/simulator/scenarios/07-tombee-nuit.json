@@ -17,5 +17,11 @@
     { "at": 74, "inputs": { "lights.flash": true } },
     { "at": 74.5, "inputs": { "lights.flash": false } },
     { "at": 78, "over": 8, "inputs": { "lights.dashDimmer": 50 } }
+  ],
+  "expects": [
+    { "at": 15, "signals": { "lights.lowBeam": false } },
+    { "at": 50, "signals": { "lights.lowBeam": true, "environment.night": true } },
+    { "at": 60, "signals": { "lights.highBeam": true } },
+    { "at": 72, "signals": { "lights.highBeam": false, "lights.lowBeam": true } }
   ]
 }

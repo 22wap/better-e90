@@ -25,7 +25,7 @@ export function createMovement() {
     if (speed === null) return ignition === false ? 'parked' : movement
     if (speed > ROLLING_SPEED) return 'rolling'
     if (speed > STOPPED_SPEED || movement === 'parked') return movement
-    return handbrake || !ignition ? 'parked' : 'paused'
+    return handbrake || ignition === false ? 'parked' : 'paused'
   }
 
   return {

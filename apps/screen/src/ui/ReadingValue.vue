@@ -1,20 +1,15 @@
 <script setup lang="ts">
-import { formatNumber, type Digits } from './format'
+import type { Ref } from 'vue'
 
-defineProps<{
-  label: string
-  value: number | null
-  unit?: string
-  digits?: Digits
-  warn?: boolean
-}>()
+/** Given as they are, so that whoever places the reading does not follow its values. */
+defineProps<{ label: string; unit: string; text: Readonly<Ref<string>>; warn?: Readonly<Ref<boolean>> }>()
 </script>
 
 <template>
   <div>
     <p class="label">{{ label }}</p>
-    <p class="value" :class="{ warn }">
-      {{ formatNumber(value, digits) }}<span v-if="unit" class="unit">{{ unit }}</span>
+    <p class="value" :class="{ warn: warn?.value }">
+      {{ text.value }}<span class="unit">{{ unit }}</span>
     </p>
   </div>
 </template>

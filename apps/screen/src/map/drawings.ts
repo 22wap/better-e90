@@ -10,7 +10,7 @@ function draw(width: number, height: number, paint: (context: CanvasRenderingCon
   const canvas = document.createElement('canvas')
   canvas.width = width * DETAIL
   canvas.height = height * DETAIL
-  const context = canvas.getContext('2d')!
+  const context = canvas.getContext('2d', { willReadFrequently: true })!
   context.scale(DETAIL, DETAIL)
   paint(context)
   return context.getImageData(0, 0, canvas.width, canvas.height)

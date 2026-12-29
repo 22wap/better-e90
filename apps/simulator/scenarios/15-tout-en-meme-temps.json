@@ -42,5 +42,10 @@
     { "at": 62, "release": ["engine.coolantTemperature", "engine.oilLevel", "trip.fuelLevel", "power.batteryVoltage", "alerts.tyrePressure"] },
     { "at": 64, "over": 10, "inputs": { "environment.rain": 20 } },
     { "at": 66, "inputs": { "drive.targetSpeed": 0 } }
+  ],
+  "expects": [
+    { "at": 35, "shows": [16, 19, 29, 46, 71, 120, 164], "signals": { "lights.indicator": "hazard" } },
+    { "at": 48, "shows": [39, 213, 275, 28] },
+    { "at": 88, "hides": [39, 213, 275, 16, 19], "signals": { "drive.speed": 0 } }
   ]
 }

@@ -21,20 +21,7 @@ export function useConsumption() {
     now: useSignal('trip.consumptionNow'),
     /** L/100 km */
     average: useSignal('trip.consumptionAverage'),
-    /** L/h, the one that means something at a standstill. */
-    rate: useSignal('trip.fuelRate'),
   }
 }
 
-export function useTrip() {
-  return {
-    distance: useSignal('trip.distance'),
-    /** Seconds */
-    duration: useSignal('trip.duration'),
-    averageSpeed: useSignal('trip.speedAverage'),
-  }
-}
-
-export function useOdometer() {
-  return { distance: useSignal('trip.odometer') }
-}
+export const useTrip = () => ({ distance: useSignal('trip.distance') })

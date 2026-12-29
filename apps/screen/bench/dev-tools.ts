@@ -1,8 +1,8 @@
 export const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
-/** Ten seconds of patience. */
+/** Thirty seconds of patience, and a little more on a busy machine. */
 export async function retry<T>(attempt: () => Promise<T>, what: string): Promise<T> {
-  for (let left = 100; ; left--) {
+  for (let left = 300; ; left--) {
     try {
       return await attempt()
     } catch (error) {
@@ -52,3 +52,5 @@ export async function devTools(address: string) {
     },
   }
 }
+
+export type DevTools = Awaited<ReturnType<typeof devTools>>

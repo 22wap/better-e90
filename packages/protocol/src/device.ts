@@ -15,6 +15,7 @@ export type DeviceState = {
 }
 export type DeviceTopic = keyof DeviceState
 
+/** Five times a second at most while it changes. Not worth more than 7 decimals of a degree: a centimetre. */
 export type Position = {
   longitude: number
   latitude: number

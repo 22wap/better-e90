@@ -1,4 +1,5 @@
 import type { Point } from '../navigation/types'
+import { ease } from '../stage/layouts'
 import { fromWorld, toWorld } from './route-line'
 import { turnBetween } from './tracker'
 
@@ -22,8 +23,8 @@ const ZOOM_BY_SPEED: [number, number][] = [
   [90, 15.4],
   [130, 14.5],
 ]
-/** Closest zoom when a manoeuvre comes, and the width it should fill between the car and the horizon (px). */
-const MANEUVER_ZOOM = 17
+/** Closest zoom when a manoeuvre comes, and the width it should fill between the car and the horizon (px). Just under 17, where every tile is cut again. */
+const MANEUVER_ZOOM = 16.99
 const MANEUVER_REACH = 900
 /** Metres per pixel at zoom 0, around Paris. */
 const METRES_PER_PIXEL = 51_500
@@ -82,7 +83,6 @@ export function shift(from: Camera, to: Camera) {
   )
 }
 
-const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
 const between = (from: number, to: number, share: number) => from + (to - from) * share
 
 /** From one view to another. What was at the centre of either never runs across the screen, however far apart they are. */

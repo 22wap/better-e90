@@ -3,17 +3,14 @@ import { computed } from 'vue'
 import {
   useAlerts,
   useBelts,
-  useDoors,
-  useFluids,
   useFuel,
   useHandbrake,
   useIgnition,
-  useTyres,
   type Alert,
   type Opening,
 } from '../car'
 import { useStage } from '../stage/stage'
-import { capitalise, openingNames } from './openings'
+import { capitalise, openingNames, useOpenings } from './openings'
 
 /** Among those of the same severity, what threatens lives comes before what threatens the engine. */
 const order = ['bonnet', 'brakes', 'belt', 'doors', 'tyres', 'oil', 'coolant', 'battery', 'stop', 'handbrake', 'boot', 'engine', 'fuel'] as const
@@ -30,10 +27,6 @@ export type Signs = {
   passengerUnbelted: boolean
   handbrake: boolean
   alerts: readonly Pick<Alert, 'number' | 'severity'>[]
-  oilPressureLow: boolean
-  coolantLow: boolean
-  brakeFluidLow: boolean
-  tyrePressure: boolean
   fuelReserve: boolean
 }
 
@@ -100,10 +93,6 @@ export function findTelltales(signs: Signs): Telltale[] {
     const symbol = symbols[number]
     if (symbol && severity !== 'info') light(symbol[0], symbol[0] === 'belt' ? danger : severity, symbol[1])
   }
-  if (signs.oilPressureLow) light('oil', 'stop', 'Pression d’huile')
-  if (signs.brakeFluidLow) light('brakes', 'stop', 'Liquide de frein')
-  if (signs.tyrePressure) light('tyres', 'stop', 'Crevaison')
-  if (signs.coolantLow) light('coolant', 'warning', 'Refroidissement')
 
   const rank = ({ id, severity }: Telltale) => (severity === 'stop' ? 0 : order.length) + order.indexOf(id)
   return [...lit.values()].sort((a, b) => rank(a) - rank(b))
@@ -112,27 +101,21 @@ export function findTelltales(signs: Signs): Telltale[] {
 export function useTelltales() {
   const { movement } = useStage()
   const { on } = useIgnition()
-  const { open } = useDoors()
+  const open = useOpenings()
   const { driver, passenger, passengerSeated } = useBelts()
   const { engaged } = useHandbrake()
   const { list } = useAlerts()
-  const { oilPressureLow, coolantLow, brakeLow } = useFluids()
-  const { pressureAlert } = useTyres()
   const { reserve } = useFuel()
 
   return computed(() =>
     findTelltales({
       rolling: movement.value === 'rolling',
-      ignition: on.value,
+      ignition: on.value === true,
       open: open.value,
       driverUnbelted: driver.value === false,
       passengerUnbelted: passengerSeated.value === true && passenger.value === false,
       handbrake: engaged.value === true,
       alerts: list.value ?? [],
-      oilPressureLow: oilPressureLow.value === true,
-      coolantLow: coolantLow.value === true,
-      brakeFluidLow: brakeLow.value === true,
-      tyrePressure: pressureAlert.value === true,
       fuelReserve: reserve.value === true,
     }),
   )

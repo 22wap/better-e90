@@ -17,16 +17,20 @@ export type BootFrame = {
 export const LOGO_RADIUS = 104
 
 /** Seconds: [from, to]. The car appears under the logo, which then melts away; only after that does the camera leave. */
-const LOGO_IN = [0.2, 1] as const
+export const LOGO_IN = [0.2, 1] as const
 const CAR_IN = [1.5, 2.1] as const
 const LOGO_OUT = [1.9, 2.4] as const
 const PULL_BACK = [2.2, 4.6] as const
 const SETTLE = [2.7, 4.8] as const
 const REVEAL = 3.7
 
+/** The logo alone, still: here the animation can wait as long as it takes for the car and the map to be prepared. */
+export const LOGO_ALONE = CAR_IN[0]
+
+export const soft = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
+
 export function bootFrame(seconds: number): BootFrame {
   const between = ([start, end]: readonly [number, number]) => Math.min(1, Math.max(0, (seconds - start) / (end - start)))
-  const soft = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
   return {
     logo: soft(between(LOGO_IN)) - soft(between(LOGO_OUT)),
     badge: 1 - soft(between(PULL_BACK)),

@@ -24,7 +24,6 @@ const parked: SceneState = {
   daylight: 1,
   outsideTemperature: 15,
   iceRisk: false,
-  awake: true,
 }
 
 /** A car reduced to its pivots; the boot, the bonnet and the mirrors are missing, as they may be in a real model. */
@@ -112,7 +111,7 @@ test('a lost link brings a car caught in full action back to rest', () => {
   }
   for (let frame = 0; frame < 90; frame++) expect(animator.update(busy, FRAME)).toBe(true)
   expect(rig.wheels.frontLeft!.steering.rotation.y).toBeGreaterThan(0.1)
-  settle({ ...parked, awake: false })
+  settle(parked)
   expect(rig.wheels.frontLeft!.steering.rotation.y).toBe(0)
   expect(rig.body.rotation.x).toBeCloseTo(0, 6)
   expect(rig.body.rotation.z).toBeCloseTo(0, 6)

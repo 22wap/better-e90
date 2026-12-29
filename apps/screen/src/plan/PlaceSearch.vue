@@ -14,7 +14,7 @@ import { usePlaceSearch } from './use-place-search'
 const { placeholder = 'Adresse ou lieu' } = defineProps<{ placeholder?: string }>()
 const emit = defineEmits<{ pick: [place: Place]; cancel: [] }>()
 
-const { text, places, failed } = usePlaceSearch()
+const { text, places, failed, pickFirst } = usePlaceSearch(place => emit('pick', place))
 const { position } = usePosition()
 const field = useTemplateRef('field')
 onMounted(() => field.value?.focus())
@@ -48,7 +48,7 @@ const away = ({ longitude, latitude }: Place) =>
       </div>
     </div>
     <div class="keys">
-      <ScreenKeyboard v-model="text" @submit="places?.[0] && emit('pick', places[0])" submit-label="Premier résultat" />
+      <ScreenKeyboard v-model="text" @submit="pickFirst" submit-label="Premier résultat" />
     </div>
   </div>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, provide } from 'vue'
-import { apps } from './apps'
+import { computed, defineAsyncComponent, provide, watch } from 'vue'
+import { apps, fetchApps } from './apps'
 import PairingRequest from './apps/settings/PairingRequest.vue'
 import AssistantLayer from './assistant/AssistantLayer.vue'
 import { createDangers, dangersKey } from './danger'
@@ -8,30 +8,45 @@ import HomeView from './home/HomeView.vue'
 import SideBar from './home/SideBar.vue'
 import MapView from './map/MapView.vue'
 import MapControls from './map/MapControls.vue'
+import { prepareAddresses } from './navigation/engines'
 import NotificationStack from './notifications/NotificationStack.vue'
 import PlanView from './plan/PlanView.vue'
-import CarView from './scene/CarView.vue'
-import BootLogo from './stage/BootLogo.vue'
 import MapVeil from './stage/MapVeil.vue'
-import { createStage, stageKey } from './stage/stage'
+import { useStage } from './stage/stage'
 
-const stage = createStage()
-provide(stageKey, stage)
+// Like the map's, its engine is heavy: the figures do not wait for it.
+const CarView = defineAsyncComponent(() => import('./scene/CarView.vue'))
+
+const stage = useStage()
 provide(dangersKey, createDangers(stage))
 
-const { phase, mode, app: opened, revealed, skip } = stage
+const { phase, mode, app: opened, prepared, revealed, skip } = stage
 const app = computed(() => apps.find(({ name }) => name === opened.value) ?? null)
+
+// Not before: until then the car, the map and the starting animation need the time.
+watch(
+  () => prepared.value && phase.value !== 'boot',
+  free => {
+    if (!free) return
+    requestIdleCallback(fetchApps)
+    requestIdleCallback(prepareAddresses)
+  },
+  { immediate: true },
+)
 </script>
 
 <!-- From back to front. The map and the car stay alive under the apps, and rest while hidden. A touch ends the current transition. -->
 <template>
-  <div v-show="phase !== 'off'" class="cockpit" :class="{ revealed }" @pointerdown.capture="skip">
+  <div class="cockpit" :class="{ revealed }" @pointerdown.capture="skip">
     <MapView v-show="!app" class="layer" />
     <div v-show="!app" class="layer passive">
       <MapVeil class="layer" />
       <CarView class="layer" />
       <HomeView class="layer figures" />
-      <Transition name="panel"><PlanView v-if="mode === 'plan'" class="app passive" /></Transition>
+      <!-- Mounted once, unseen, while all is being prepared: it then answers the first touch as fast as the next ones. -->
+      <Transition name="panel">
+        <PlanView v-if="mode === 'plan' || !prepared" class="app passive" :class="{ unseen: mode !== 'plan' }" />
+      </Transition>
       <MapControls class="layer passive" />
     </div>
     <Transition name="app">
@@ -41,7 +56,6 @@ const app = computed(() => apps.find(({ name }) => name === opened.value) ?? nul
     <NotificationStack class="layer passive" />
     <AssistantLayer class="layer passive" />
     <PairingRequest class="layer passive" />
-    <BootLogo class="layer passive" />
   </div>
 </template>
 
@@ -63,6 +77,9 @@ const app = computed(() => apps.find(({ name }) => name === opened.value) ?? nul
 .app {
   position: absolute;
   inset: 0 0 0 var(--bar-width);
+}
+.unseen {
+  visibility: hidden;
 }
 .solid {
   background: var(--background);

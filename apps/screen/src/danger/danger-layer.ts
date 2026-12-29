@@ -53,7 +53,7 @@ const glyphs: Record<Glyph, (context: CanvasRenderingContext2D) => void> = {
 function draw(glyph: Glyph) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = SIZE * DETAIL
-  const context = canvas.getContext('2d')!
+  const context = canvas.getContext('2d', { willReadFrequently: true })!
   context.scale(DETAIL, DETAIL)
   context.beginPath()
   context.arc(MIDDLE, MIDDLE, 18, 0, Math.PI * 2)
@@ -92,7 +92,6 @@ export function addDangerLayers(map: Map) {
       type: 'line',
       source: 'danger-zones',
       minzoom: 10,
-      filter: ['!', ['get', 'onRoute']],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': colours.soft, 'line-width': byZoom([10, 1.5], [13, 3], [16, 7], [18, 18]) },
     },
@@ -103,7 +102,6 @@ export function addDangerLayers(map: Map) {
       id: 'danger-route',
       type: 'line',
       source: 'danger-zones',
-      filter: ['get', 'onRoute'],
       layout: { 'line-join': 'round' },
       paint: {
         'line-color': colours.route,
@@ -135,11 +133,28 @@ export function addDangerLayers(map: Map) {
     'pins',
   )
 
+  let marks: DangerMarks = { zones: [], cameras: [], onRoute: false }
+  let shown = true
+
+  /** An empty layer still costs at each picture: only those with something to say are there. */
+  function choose() {
+    const wanted = {
+      'danger-soft': marks.zones.length > 0 && !marks.onRoute,
+      'danger-route': marks.zones.length > 0 && marks.onRoute,
+      'danger-cameras': marks.cameras.length > 0,
+    }
+    for (const [layer, on] of Object.entries(wanted)) map.setLayoutProperty(layer, 'visibility', shown && on ? 'visible' : 'none')
+  }
+  choose()
+
   return {
-    set({ zones, cameras, onRoute }: DangerMarks) {
+    set(next: DangerMarks) {
+      marks = next
+      choose()
+      const { zones, cameras } = marks
       void map.getSource<GeoJSONSource>('danger-zones')!.setData({
         type: 'FeatureCollection',
-        features: zones.map(coordinates => ({ type: 'Feature', geometry: { type: 'LineString', coordinates }, properties: { onRoute } })),
+        features: zones.map(coordinates => ({ type: 'Feature', geometry: { type: 'LineString', coordinates }, properties: {} })),
       })
       void map.getSource<GeoJSONSource>('danger-cameras')!.setData({
         type: 'FeatureCollection',
@@ -150,7 +165,8 @@ export function addDangerLayers(map: Map) {
       })
     },
     show(on: boolean) {
-      for (const layer of ['danger-soft', 'danger-route', 'danger-cameras']) map.setLayoutProperty(layer, 'visibility', on ? 'visible' : 'none')
+      shown = on
+      choose()
     },
   }
 }

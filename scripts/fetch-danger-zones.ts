@@ -9,6 +9,7 @@
  */
 import { mkdir, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { get } from './download'
 import type { DangerFile, DangerSource } from '../apps/screen/src/danger/data'
 import { placeZone, roadNeeded } from './danger-zones/place'
 import { decode, readCameras, unzip, type Camera } from './danger-zones/read'
@@ -25,7 +26,7 @@ type Collection = { source: DangerSource; cameras: Camera[] }
 const day = (date: Date) => date.toISOString().slice(0, 10)
 
 async function fromState(): Promise<Collection> {
-  const dataset = (await (await fetch(DATASET)).json()) as {
+  const dataset = (await (await get(DATASET)).json()) as {
     page: string
     resources: { format: string; url: string; last_modified: string }[]
   }

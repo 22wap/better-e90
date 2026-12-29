@@ -82,7 +82,7 @@ const sendNow = connect(
       dockTabs.querySelector('[data-tab=link]')!.classList.toggle('faked', faults.offline || !!faults.latencyMs || !!faults.missing.length)
       buttons.update(signals['power.awake'])
       lamps.update({ signals, inputs: values })
-      unit.update(unitState, signals['power.awake'])
+      unit.update(unitState, signals)
       phoneScreen.update(unitState)
     },
     command({ from, to, name, args, result }) {

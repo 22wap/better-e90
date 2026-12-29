@@ -17,7 +17,11 @@ const target = widget.keys[1] && (valueOf(widget.keys[1]) as Readonly<Ref<number
 const arc = widget.shape !== 'bar' && widget.h > 1
 const { width, height } = innerSize(widget)
 
-const share = (value: number) => shareOf(value, reading)
+/** In steps of less than a pixel, on the widest of them. */
+const share = (value: number) => Math.round(shareOf(value, reading) * 2000) / 2000
+const text = computed(() => formatNumber(value.value, reading.digits))
+const known = computed(() => value.value !== null)
+const aim = computed(() => target && formatNumber(target.value, reading.digits))
 const from = share(0)
 const at = computed(() => (value.value === null ? from : share(value.value)))
 const care = computed(() => needsCare(reading, value.value))
@@ -30,12 +34,12 @@ const fill = computed(() => ({ transform: `translateX(${Math.min(at.value, from)
 </script>
 
 <template>
-  <ArcScale v-if="arc" :width :height="height - 28" :from :at :target="targetShare" :zones :care :known="value !== null" :reading>
-    {{ formatNumber(value, reading.digits) }}
+  <ArcScale v-if="arc" :width :height="height - 28" :from :at :target="targetShare" :zones :care :known :reading>
+    {{ text }}
   </ArcScale>
   <div v-else class="bar" :class="{ low: widget.h === 1 }">
-    <p class="figure" :class="{ care }">{{ formatNumber(value, reading.digits) }}<small v-if="value !== null">{{ reading.unit }}</small></p>
-    <p v-if="target !== undefined" class="aim">{{ readings[widget.keys[1]!].label }} <b>{{ formatNumber(target, reading.digits) }}</b></p>
+    <p class="figure" :class="{ care }">{{ text }}<small v-if="known">{{ reading.unit }}</small></p>
+    <p v-if="target" class="aim">{{ readings[widget.keys[1]!].label }} <b>{{ aim }}</b></p>
     <div class="track">
       <div class="fill" :class="{ caring: care }" :style="fill" />
       <div v-for="zone in zones" :key="zone.from" class="zone" :style="{ left: `${zone.from * 100}%`, right: `${(1 - zone.to) * 100}%` }" />

@@ -2,7 +2,7 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import DangerNotice from '../danger/DangerNotice.vue'
 import NowPlaying from '../apps/media/NowPlaying.vue'
-import { useCar, useFuel, useIgnition, useSpeed } from '../car'
+import { CarAtRest, useCar, useFuel, useSpeed } from '../car'
 import GuidancePanel from '../navigation/GuidancePanel.vue'
 import TripProposal from '../navigation/TripProposal.vue'
 import { TRANSITION_MS, useStage } from '../stage/stage'
@@ -12,18 +12,17 @@ import RevLine from './RevLine.vue'
 import SpeedFigures from './SpeedFigures.vue'
 import Telltales from './Telltales.vue'
 
-const { mode, movement, moving } = useStage()
+const { phase, mode, movement, moving } = useStage()
 const { status } = useCar()
-const { awake } = useIgnition()
 const { displayed: speed } = useSpeed()
 const { litres, share, range, reserve } = useFuel()
 
-/** Why the car says nothing, in one line. */
-const silence = computed(() => {
+/** Why nothing comes from the car, in one line. */
+const fault = computed(() => {
   if (status.value === 'incompatible') return 'Boîtier incompatible avec cet écran'
-  if (status.value === 'connecting') return 'Pas de liaison avec la voiture'
-  return awake.value ? null : 'Voiture endormie'
+  return status.value === 'connecting' ? 'Pas de liaison avec la voiture' : null
 })
+const hidden = computed(() => phase.value === 'off' || phase.value === 'app')
 const standing = computed(() => movement.value === 'parked' && speed.value !== null && speed.value < 1)
 
 /** As long as the glide of `.resizing`. */
@@ -31,7 +30,7 @@ const RESIZE_MS = 500
 
 /** The figures along the road, enlarged by a touch. They stay so until the next one: an engine warming up is watched for minutes, stops included. */
 const wanted = ref(false)
-const enlarged = computed(() => wanted.value && !silence.value)
+const enlarged = computed(() => wanted.value && !fault.value)
 const resizing = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 watch(enlarged, () => {
@@ -59,36 +58,38 @@ const bandWidth = computed(() => (mode.value !== 'drive' ? FULL_WIDTH : enlarged
 
 <template>
   <div class="home" :class="[mode, { gliding: moving || resizing, resizing: resizing && !moving, enlarged }]">
-    <div class="floor" :class="{ hidden: silence && mode !== 'drive' }">
-      <button
-        type="button"
-        class="ground glides"
-        :class="{ absent: mode === 'plan' }"
-        :style="{ '--share': bandWidth / FULL_WIDTH }"
-        :disabled="mode !== 'drive' || silence !== null"
-        :aria-label="enlarged ? 'Moins de mesures' : 'Plus de mesures'"
-        :aria-expanded="enlarged"
-        @click="wanted = !wanted"
-      />
-      <div class="instruments" :class="{ hidden: silence }">
-        <ReadingStrip :enlarged="enlarged" />
-        <RevLine class="glides" :class="{ absent: mode === 'plan' }" :width="bandWidth" />
-      </div>
-    </div>
-
-    <div class="glides" :class="{ absent: mode === 'plan' }">
-      <SpeedFigures class="figures" :class="{ hidden: silence || standing }" :enlarged="enlarged" />
-      <Transition name="state" mode="out-in">
-        <p v-if="silence" :key="mode === 'drive' ? 'road' : 'corner'" class="state title" :class="{ low: mode === 'drive' }">{{ silence }}</p>
-        <div v-else-if="standing" class="state">
-          <p class="title">Garée</p>
-          <div class="tank"><div class="fuel" :class="{ reserve }" :style="{ transform: `scaleX(${share ?? 0})` }" /></div>
-          <p class="fuelled"><b :class="{ warn: reserve }">{{ formatNumber(range) }}</b> km<span class="litres">{{ formatNumber(litres, 1) }} L</span></p>
+    <CarAtRest :resting="hidden">
+      <div class="floor" :class="{ hidden: fault && mode !== 'drive' }">
+        <button
+          type="button"
+          class="ground glides"
+          :class="{ absent: mode === 'plan' }"
+          :style="{ '--share': bandWidth / FULL_WIDTH }"
+          :disabled="mode !== 'drive' || fault !== null"
+          :aria-label="enlarged ? 'Moins de mesures' : 'Plus de mesures'"
+          :aria-expanded="enlarged"
+          @click="wanted = !wanted"
+        />
+        <div class="instruments" :class="{ hidden: fault }">
+          <ReadingStrip :enlarged="enlarged" />
+          <RevLine class="glides" :class="{ absent: mode === 'plan' }" :width="bandWidth" />
         </div>
-      </Transition>
-    </div>
+      </div>
 
-    <Telltales class="telltales glides" :class="{ absent: mode === 'plan' }" />
+      <div class="glides" :class="{ absent: mode === 'plan' }">
+        <SpeedFigures class="figures" :class="{ hidden: fault || standing }" :enlarged="enlarged" />
+        <Transition name="state" mode="out-in">
+          <p v-if="fault" :key="mode === 'drive' ? 'road' : 'corner'" class="state title" :class="{ low: mode === 'drive' }">{{ fault }}</p>
+          <div v-else-if="standing" class="state">
+            <p class="title">Garée</p>
+            <div class="tank" :class="{ unknown: share === null }"><div class="fuel" :class="{ reserve }" :style="{ transform: `scaleX(${share ?? 0})` }" /></div>
+            <p class="fuelled"><b :class="{ warn: reserve }">{{ formatNumber(range) }}</b> km<span class="litres">{{ formatNumber(litres, 1) }} L</span></p>
+          </div>
+        </Transition>
+      </div>
+
+      <Telltales class="telltales glides" :class="{ absent: mode === 'plan' }" />
+    </CarAtRest>
     <!-- One column. Rolling: guidance, then the danger ahead. At a standstill they have nothing to say: at most a trip is proposed, beside the car. -->
     <div class="way" :class="{ rolling, unseen: mode === 'plan' || rolling !== (mode === 'drive') }">
       <GuidancePanel v-if="rolling" />
@@ -164,6 +165,9 @@ const bandWidth = computed(() => (mode.value !== 'drive' ? FULL_WIDTH : enlarged
   height: 4px;
   margin: 18px 0 12px;
   background: var(--line);
+}
+.unknown {
+  visibility: hidden;
 }
 .fuel {
   height: 100%;
