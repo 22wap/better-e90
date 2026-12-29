@@ -114,7 +114,7 @@ test('a playing song is told again only when it is not where the screen counts i
   const { headUnit, run } = bench()
   const feed = new DeviceFeed()
   headUnit.command('media.play', {})
-  expect(Object.keys(feed.next(headUnit.state, 0)!)).toHaveLength(6)
+  expect(Object.keys(feed.next(headUnit.state, 0)!)).toHaveLength(7)
   run(10)
   expect(feed.next(headUnit.state, 10)).toBeNull()
   // The simulation is paused: the screen went on counting alone.
@@ -162,6 +162,32 @@ test('a phone found nearby is paired after comparing the code, and takes over', 
   expect(headUnit.state.media!.source.name).toBe(phone!.name)
 })
 
+test('CarPlay and Android Auto follow the phone, and close when another one takes over', () => {
+  const { headUnit } = bench()
+  const projection = () => headUnit.state.projection
+  expect(projection()).toEqual({ available: 'carplay', open: false })
+  expect(headUnit.command('projection.open', {})).toEqual(ok)
+  expect(projection()!.open).toBe(true)
+
+  headUnit.act({ do: 'phone', event: 'connect', which: 'android' })
+  expect(projection()).toEqual({ available: 'androidAuto', open: false })
+  headUnit.act({ do: 'phone', event: 'connect', which: 'basic' })
+  expect(projection()).toEqual({ available: null, open: false })
+  expect(headUnit.command('projection.open', {}).ok).toBe(false)
+  // It plays music all the same.
+  expect(headUnit.state.media).not.toBeNull()
+})
+
+test('a car put on a road looks along it, then follows it', () => {
+  const { headUnit, run, drive } = bench()
+  const start: Point = [2.1, 48.7]
+  headUnit.act({ do: 'moveTo', longitude: start[0], latitude: start[1], road: [start, moved(start, 800, 0)] })
+  expect(headUnit.state.position!.heading).toBeCloseTo(90, 0)
+  drive(72)
+  run(20)
+  expect(metresBetween(pointOf(headUnit.state), moved(start, 400, 0))).toBeLessThan(15)
+})
+
 test('a wrong Wi-Fi password is refused with a reason to show', () => {
   const { headUnit } = bench()
   const connected = () => headUnit.state.wifi!.networks.find(network => network.connected)?.name
@@ -198,7 +224,7 @@ test('/device greets, tells everything, then obeys, even when the box of the car
     })
   await until(() => seen.length >= 2)
   expect(seen[0]).toMatchObject({ type: 'hello', name: 'Poste simulé' })
-  expect(seen[1]!.type === 'state' && Object.keys(seen[1]!.state).sort()).toEqual(['bluetooth', 'display', 'media', 'position', 'system', 'wifi'])
+  expect(seen[1]!.type === 'state' && Object.keys(seen[1]!.state).sort()).toEqual(['bluetooth', 'display', 'media', 'position', 'projection', 'system', 'wifi'])
 
   screen.send(JSON.stringify({ type: 'ping', id: 1 }))
   screen.send(JSON.stringify({ type: 'command', id: 2, name: 'media.play', args: {} }))

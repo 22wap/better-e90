@@ -35,7 +35,7 @@ export type Tracking = {
 
 /** Follows the car along one route. Seconds everywhere. */
 export function createTracker(route: Route) {
-  const { points, steps } = route
+  const { points, steps, speedLimits } = route
   const marks = distancesAlong(points)
   const total = marks.at(-1)!
   /** Seconds left from each step to the end, as forecast. */
@@ -104,6 +104,7 @@ export function createTracker(route: Route) {
       next,
       nextDistance: Math.max(0, marks[next.at]! - along),
       then: after && marks[after.at]! - marks[next.end]! <= THEN_WITHIN ? after : null,
+      speedLimit: speedLimits.findLast(({ at }) => marks[at]! <= along)?.limit ?? null,
     }
   }
 

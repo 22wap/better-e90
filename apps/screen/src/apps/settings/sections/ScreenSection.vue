@@ -62,12 +62,6 @@ const shown = computed(() => wanted.value ?? brightness.value)
     <template #right>
       <SettingGroup title="Accueil">
         <ToggleRow
-          label="Passage automatique à la carte"
-          detail="La voiture à l’arrêt, la carte en roulant"
-          :on="preferences.automaticStage"
-          :set="on => void (preferences.automaticStage = on)"
-        />
-        <ToggleRow
           label="Animation de démarrage"
           detail="À chaque allumage de l’écran"
           :on="preferences.startAnimation"

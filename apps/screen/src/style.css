@@ -93,7 +93,7 @@ button:focus-visible {
 
 /*
  * Inside a `.gliding` parent, `.glides` elements change place together with the car and the map.
- * `.absent` ones have no place now: they go first and come back last, so that nothing crosses anything.
+ * `.absent` ones have no place now: they fade first, where they stand, and come back last, so that nothing crosses anything.
  * The parent wears the class while `useStage().moving`: when the driver skips, it goes away and everything is there at once.
  */
 .glides {
@@ -109,7 +109,7 @@ button:focus-visible {
 }
 .gliding .glides.absent {
   transition:
-    transform var(--glide) var(--ease-glide),
+    transform 0s var(--calm),
     opacity var(--calm) ease-out,
     visibility 0s var(--calm);
 }

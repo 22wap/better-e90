@@ -62,12 +62,12 @@ export class Positioning {
     this.current = this.locate(this.current.speed)
   }
 
-  moveTo(point: Point) {
+  moveTo(point: Point, road = [point]) {
     this.followingRoute = false
-    this.heading = null
-    this.driven = 0
-    this.track = new Track([point])
+    this.track = new Track(road)
     this.along = 0
+    this.driven = 0
+    this.heading = this.track.length ? bearing(point, this.track.at(LOOK_AHEAD)) : null
     this.current = this.locate(this.current.speed)
   }
 

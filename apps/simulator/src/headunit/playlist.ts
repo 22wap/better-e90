@@ -1,5 +1,5 @@
-/** Invented records, with covers simple enough to be drawn here. */
-export type Song = { title: string; artist: string; album: string; /** Seconds. */ duration: number; cover: string }
+/** Invented records, with covers simple enough to be drawn here. Some phones leave out the artist, or the cover. */
+export type Song = { title: string; artist: string | null; album: string | null; /** Seconds. */ duration: number; cover: string | null }
 
 const cover = (background: string, drawing: string) =>
   `data:image/svg+xml,${encodeURIComponent(
@@ -59,10 +59,18 @@ const awning = cover(
     .join('')}</g><circle cx="222" cy="252" r="20" fill="#e2694a"/>`,
 )
 
+const tape = cover(
+  '#c9ccd0',
+  '<rect x="40" y="82" width="220" height="136" rx="10" fill="#2c3036"/><rect x="58" y="98" width="184" height="62" rx="4" fill="#ece7da"/>' +
+    '<g fill="none" stroke="#2c3036" stroke-width="7"><circle cx="106" cy="129" r="16"/><circle cx="194" cy="129" r="16"/></g><path d="M96 218l10-34h88l10 34z" fill="#565c65"/>',
+)
+
 export const playlist: readonly Song[] = [
   { title: 'Périphérique nord', artist: 'Les Feux Arrière', album: 'Heures creuses', duration: 227, cover: ringRoad },
   { title: 'Minuit à Bercy', artist: 'Halogène', album: 'Lune basse', duration: 254, cover: moonlight },
+  { title: 'Moteur froid (démo)', artist: 'Les Feux Arrière', album: 'Répétitions', duration: 176, cover: null },
   { title: 'Sel marin', artist: 'Ondine Carrel', album: 'Sept marées', duration: 198, cover: waves },
+  { title: 'Piste 07', artist: null, album: null, duration: 205, cover: tape },
   { title: 'Angle droit', artist: 'Quatuor Mobile', album: 'Géométrie variable', duration: 163, cover: shapes },
   { title: 'La poussière et l’or, seconde partie', artist: 'Maison Vésuve', album: 'Cendres claires', duration: 291, cover: dust },
   { title: 'Rideau vert', artist: 'Café Lointain', album: 'Terrasses', duration: 142, cover: awning },

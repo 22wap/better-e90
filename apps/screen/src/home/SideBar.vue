@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { CarFront, Snowflake } from 'lucide-vue-next'
+import { CarFront, MonitorSmartphone, Snowflake } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { apps } from '../apps'
 import { useOutsideTemperature, useSpeed } from '../car'
+import { useProjection } from '../device'
 import { useCountedAlerts } from '../notifications/alerts'
 import { useStage } from '../stage/stage'
 import { formatNumber } from '../ui/format'
 import SeverityMark from '../ui/SeverityMark.vue'
-import { useButtons } from './buttons'
+import { useButtons } from '../actions/use-buttons'
 import { useSteadyClock } from './clock'
 
 const { app, open, goHome } = useStage()
@@ -15,6 +16,7 @@ const clock = useSteadyClock()
 const { displayed: speed } = useSpeed()
 const { temperature, iceRisk } = useOutsideTemperature()
 const alerts = useCountedAlerts()
+const projection = useProjection()
 useButtons()
 
 const places = [{ name: null, label: 'Accueil', icon: CarFront }, ...apps]
@@ -24,7 +26,7 @@ const current = computed(() => places.findIndex(({ name }) => name === app.value
 <template>
   <nav class="bar" aria-label="Applications">
     <p class="clock">{{ clock }}</p>
-    <Transition name="speed">
+    <Transition name="fade">
       <p v-if="app" class="speed">{{ formatNumber(speed) }}<span class="unit">km/h</span></p>
     </Transition>
 
@@ -42,6 +44,12 @@ const current = computed(() => places.findIndex(({ name }) => name === app.value
         <component :is="icon" :size="38" :stroke-width="1.75" aria-hidden="true" />
       </button>
     </div>
+
+    <Transition name="fade">
+      <button v-if="projection.kind.value" type="button" class="projection" :aria-label="projection.name.value!" @click="projection.open">
+        <MonitorSmartphone :size="38" :stroke-width="1.75" aria-hidden="true" />
+      </button>
+    </Transition>
 
     <button v-if="alerts.length" type="button" class="alerts" :aria-label="`Alertes : ${alerts.length}. Voir les données`" @click="open('data')">
       <SeverityMark :severity="alerts[0]!.severity" />{{ alerts.length }}
@@ -81,27 +89,31 @@ const current = computed(() => places.findIndex(({ name }) => name === app.value
   font-weight: 400;
   color: var(--text-dim);
 }
-.speed-enter-active,
-.speed-leave-active {
+.fade-enter-active,
+.fade-leave-active {
   transition: opacity var(--calm);
 }
-.speed-enter-from,
-.speed-leave-to {
+.fade-enter-from,
+.fade-leave-to {
   opacity: 0;
 }
 .places {
   position: absolute;
   inset: 152px 0 auto;
 }
-.places button {
+.places button,
+.projection {
   display: grid;
   width: 100%;
   height: 80px;
   place-items: center;
   color: var(--text-dim);
+}
+.places button {
   transition: color var(--quick);
 }
-.places button:active {
+.places button:active,
+.projection:active {
   color: var(--text);
 }
 .places .current {
@@ -119,6 +131,11 @@ const current = computed(() => places.findIndex(({ name }) => name === app.value
   position: absolute;
   inset: 20px 0;
   background: var(--amber);
+}
+/* Right under the apps, always at the same height: it comes and goes with the phone and nothing else moves. */
+.projection {
+  position: absolute;
+  inset: 472px 0 auto;
 }
 .alerts {
   position: absolute;

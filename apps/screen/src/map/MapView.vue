@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { useTemplateRef } from 'vue'
+import DangerCredit from '../danger/DangerCredit.vue'
 import { useMapView } from './use-map-view'
 
 const container = useTemplateRef('container')
 const marker = useTemplateRef('marker')
 const horizon = useTemplateRef('horizon')
-const { resting, estimated, heading, located, credited, press, drag, lift } = useMapView(container, marker, horizon)
+const { beside, estimated, heading, located, credited, press, drag, lift } = useMapView(container, marker, horizon)
 </script>
 
 <template>
   <div
     class="map"
-    :class="{ resting }"
+    :class="{ beside }"
     @pointerdown="press"
     @pointermove="drag"
     @pointerup="lift"
@@ -27,7 +28,7 @@ const { resting, estimated, heading, located, credited, press, drag, lift } = us
       <circle v-if="heading === null" class="arrow" r="9" />
       <path v-else class="arrow" d="M0 -20 L14.5 15 L0 7.5 L-14.5 15 Z" />
     </svg>
-    <p v-show="credited" class="credit">© OpenStreetMap</p>
+    <p v-show="credited" class="credit">© OpenStreetMap<DangerCredit /></p>
   </div>
 </template>
 
@@ -35,8 +36,9 @@ const { resting, estimated, heading, located, credited, press, drag, lift } = us
 .map {
   overflow: hidden;
   background: var(--background);
+  touch-action: none;
 }
-.resting {
+.beside .canvas {
   pointer-events: none;
 }
 .canvas {

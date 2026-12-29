@@ -2,6 +2,7 @@
 import { computed, onMounted, shallowRef } from 'vue'
 import { version } from '../../../../package.json'
 import { useBox } from '../../../car'
+import { useDangers } from '../../../danger'
 import { useDevice, useSystem } from '../../../device'
 import { mapData } from '../../../map/map-data'
 import FactRow from '../../../ui/FactRow.vue'
@@ -9,8 +10,8 @@ import { formatNumber } from '../../../ui/format'
 import SettingGroup from '../controls/SettingGroup.vue'
 import TwoColumns from '../controls/TwoColumns.vue'
 
-const credits = [
-  { name: 'OpenStreetMap', what: 'Données de la carte, © les contributeurs', licence: 'ODbL' },
+const sources = [
+  { name: 'OpenStreetMap', what: 'Carte et routes, © les contributeurs', licence: 'ODbL' },
   { name: 'Protomaps', what: 'Découpage de la carte', licence: 'BSD' },
   { name: 'MapLibre', what: 'Dessin de la carte', licence: 'BSD' },
   { name: 'Valhalla, FOSSGIS', what: 'Calcul des itinéraires', licence: 'MIT' },
@@ -24,6 +25,8 @@ const credits = [
 const { identity: box } = useBox()
 const { identity: unit } = useDevice()
 const { system } = useSystem()
+const { source: dangers } = useDangers()
+const credits = computed(() => (dangers.value ? [...sources, { name: dangers.value.name, what: 'Zones de danger', licence: dangers.value.licence }] : sources))
 
 /** undefined while reading it. */
 const map = shallowRef<Awaited<ReturnType<typeof mapData>>>()

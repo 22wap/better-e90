@@ -3,25 +3,35 @@ import type { HeadUnitAction, SimulatorMessage } from '../../src/server/control'
 import type { Send } from './connection'
 import { byId, press, setText } from './dom'
 import { formatNumber } from './format'
+import { projectionName } from './projection'
 
 type HeadUnitState = Extract<SimulatorMessage, { type: 'state' }>['headUnit']
+type PhoneSort = 'iphone' | 'android' | 'basic' | 'none'
 
 const describeMedia = ({ media }: DeviceState) => {
   if (!media) return 'Rien à lire'
-  const title = media.artist ? `${media.title}, ${media.artist}` : media.title
-  return `${title} (${media.source.name})${media.playing ? '' : ', en pause'}`
+  const missing = [!media.artist && 'sans artiste', !media.cover && 'sans pochette', !media.playing && 'en pause']
+  return [media.title, media.artist, ...missing].filter(Boolean).join(', ')
 }
 
-function describePhone({ bluetooth }: DeviceState) {
+function describePhone({ bluetooth, projection }: DeviceState) {
   if (!bluetooth) return 'Indisponible'
   if (bluetooth.pairing) return `${bluetooth.pairing.name} demande à s’associer, code ${bluetooth.pairing.code}`
   if (!bluetooth.enabled) return 'Bluetooth éteint'
   const phone = connectedPhone({ bluetooth })
-  return phone ? `${phone.name} connecté${phone.battery === null ? '' : `, batterie ${phone.battery} %`}` : 'Aucun téléphone connecté'
+  if (!phone) return 'Aucun téléphone connecté'
+  return `${phone.name}, batterie ${phone.battery} %, ${projectionName({ projection }) ?? 'ni CarPlay ni Android Auto'}`
 }
 
 const connectedPhone = ({ bluetooth }: Pick<DeviceState, 'bluetooth'>) =>
   bluetooth?.devices.find(({ kind, connected }) => kind === 'phone' && connected)
+
+/** Which of the choices the connected phone is. */
+function phoneSort(state: DeviceState): PhoneSort {
+  if (!connectedPhone(state)) return 'none'
+  const { available } = state.projection!
+  return available === null ? 'basic' : available === 'carplay' ? 'iphone' : 'android'
+}
 
 function describePosition({ position, followingRoute }: HeadUnitState) {
   if (!position) return 'Position inconnue'
@@ -39,10 +49,13 @@ export function headUnit(send: Send) {
   const power = byId('screenPower')
   const note = byId('screenNote')
   const lit = note.textContent
+  const brightness = byId('brightness')
   const play = byId('musicPlay')
+  const previous = byId<HTMLButtonElement>('musicPrevious')
   const next = byId<HTMLButtonElement>('musicNext')
   const stop = byId<HTMLButtonElement>('musicStop')
-  const connect = byId('phoneConnect')
+  const phones = [...byId('phones').querySelectorAll<HTMLButtonElement>('button')]
+  const project = byId<HTMLButtonElement>('phoneProject')
   const satellites = byId('satellites')
   let state: HeadUnitState | null = null
 
@@ -50,9 +63,14 @@ export function headUnit(send: Send) {
     button.addEventListener('click', () => state && send({ type: 'headUnit', action: action(state) }))
   onClick(power, ({ display }) => ({ do: 'power', on: !display?.on }))
   onClick(play, ({ media }) => ({ do: 'media', press: media?.playing ? 'pause' : 'play' }))
+  onClick(previous, () => ({ do: 'media', press: 'previous' }))
   onClick(next, () => ({ do: 'media', press: 'next' }))
   onClick(stop, () => ({ do: 'media', press: 'stop' }))
-  onClick(connect, now => ({ do: 'phone', event: connectedPhone(now) ? 'disconnect' : 'connect' }))
+  for (const button of phones) {
+    const sort = button.dataset.phone as PhoneSort
+    onClick(button, () => (sort === 'none' ? { do: 'phone', event: 'disconnect' } : { do: 'phone', event: 'connect', which: sort }))
+  }
+  onClick(project, ({ projection }) => ({ do: 'projection', open: !projection?.open }))
   onClick(byId('phoneAsk'), () => ({ do: 'phone', event: 'ask' }))
   onClick(satellites, now => ({ do: 'satellites', visible: !now.satellites }))
 
@@ -69,12 +87,16 @@ export function headUnit(send: Send) {
 
       setText(byId('music'), describeMedia(now))
       setText(play, now.media?.playing ? 'Pause' : 'Lire')
-      next.disabled = stop.disabled = !now.media
+      previous.disabled = next.disabled = stop.disabled = !now.media
       setText(byId('phone'), describePhone(now))
-      setText(connect, connectedPhone(now) ? 'Déconnecter' : 'Connecter')
+      const sort = phoneSort(now)
+      for (const button of phones) press(button, button.dataset.phone === sort)
+      setText(project, `Afficher ${projectionName(now) ?? 'son écran'}`)
+      project.disabled = !now.projection?.available
+      press(project, !!now.projection?.open)
       setText(byId('position'), describePosition(now))
       press(satellites, !now.satellites)
-      setText(byId('brightness'), now.display ? `${Math.round(now.display.brightness)} %` : 'Indisponible')
+      setText(brightness, on ? `luminosité ${Math.round(now.display!.brightness)} %` : '')
     },
   }
 }

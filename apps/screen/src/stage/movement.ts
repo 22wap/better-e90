@@ -1,17 +1,18 @@
 /**
  * - parked: the driver is done driving, or has not started
  * - rolling
- * - paused: stopped in traffic
+ * - paused: stopped, or nearly, in traffic
  */
 export type Movement = 'parked' | 'rolling' | 'paused'
 
 export type MovementInput = { /** km/h, null when unknown */ speed: number | null; handbrake: boolean; /** null when the link is lost */ ignition: boolean | null }
 
-const ROLLING_SPEED = 8
-const STOPPED_SPEED = 1
-/** Seconds a change must last: a red light or a parking manoeuvre must not make the screen jump. */
-const START_AFTER = 1
-const PAUSE_AFTER = 5
+/** Between the two, what was happening goes on: a crawl must not make the screen hesitate. */
+const ROLLING_SPEED = 6
+const STOPPED_SPEED = 3
+/** Seconds a change must last. */
+const START_AFTER = 0.5
+const PAUSE_AFTER = 2
 const PARK_AFTER = 1
 
 /** Tells driving from standing, calmly. Call it regularly: it needs time to pass. */

@@ -39,7 +39,7 @@ export function stage(address: URL) {
     viewport.style.width = `${WIDTH * scale}px`
     viewport.style.height = `${HEIGHT * scale}px`
     caption.style.width = `${WIDTH * scale + bezelWidth}px`
-    frame.style.transform = `scale(${scale})`
+    viewport.style.setProperty('--scale', String(scale))
     bench.classList.toggle('actualSize', showActualSize)
     press(real, showActualSize)
     real.disabled = !roomForActualSize

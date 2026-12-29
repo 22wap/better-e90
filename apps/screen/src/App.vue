@@ -6,9 +6,15 @@ import Cockpit from './Cockpit.vue'
 import { createMapControl, mapControlKey } from './map/map-control'
 import { createNavigation } from './navigation'
 import { navigationKey } from './navigation/types'
+import { createApi } from './spotify/api'
+import { useSpotifySession } from './spotify/session'
+import { createSpotify, spotifyKey } from './spotify/spotify'
 
 provide(navigationKey, createNavigation())
 provide(mapControlKey, createMapControl())
+
+const spotifySession = useSpotifySession()
+provide(spotifyKey, createSpotify(spotifySession, createApi(spotifySession)))
 
 const pages = usePages()
 // From the start, so that opening a page shows its last minutes.

@@ -4,14 +4,14 @@ import type { Component } from 'vue'
 import SeverityMark from '../ui/SeverityMark.vue'
 import { useNotices } from './notices'
 
-const { visible, dismiss } = useNotices()
+const { visible, belowTelltales, dismiss } = useNotices()
 /** Simple events wear their own icon, everything else the mark of its severity. */
 const icons: Record<string, Component> = { phone: Smartphone, media: Music, arrival: MapPin }
 </script>
 
 <!-- A touch sends a notification away, except one that asks to stop. -->
 <template>
-  <TransitionGroup name="notice" tag="div" class="stack" aria-live="polite">
+  <TransitionGroup name="notice" tag="div" class="stack" :class="{ below: belowTelltales }" aria-live="polite">
     <p
       v-for="({ id, severity, text }, index) in visible"
       :key="id"
@@ -28,6 +28,12 @@ const icons: Record<string, Component> = { phone: Smartphone, media: Music, arri
 </template>
 
 <style scoped>
+.stack {
+  --from: 0px;
+}
+.below {
+  --from: 80px;
+}
 .notice {
   position: absolute;
   top: 20px;
@@ -49,7 +55,7 @@ const icons: Record<string, Component> = { phone: Smartphone, media: Music, arri
   text-wrap: balance;
   font-weight: 500;
   pointer-events: auto;
-  transform: translateY(calc(var(--row) * 80px));
+  transform: translateY(calc(var(--from) + var(--row) * 80px));
   transition:
     opacity var(--calm) var(--ease-out),
     transform var(--calm) var(--ease-out);
@@ -64,6 +70,6 @@ const icons: Record<string, Component> = { phone: Smartphone, media: Music, arri
 .notice-enter-from,
 .notice-leave-to {
   opacity: 0;
-  transform: translateY(calc(var(--row) * 80px - 16px));
+  transform: translateY(calc(var(--from) + var(--row) * 80px - 16px));
 }
 </style>

@@ -3,7 +3,7 @@ import { Check, Search, X } from 'lucide-vue-next'
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { readingDomains, readings, useReadings, type Reading, type ReadingDomain, type ReadingKey } from '../../../car'
 import BaseButton from '../../../ui/BaseButton.vue'
-import ScreenKeyboard from '../../map/ScreenKeyboard.vue'
+import ScreenKeyboard from '../../../ui/ScreenKeyboard.vue'
 import { isChoosable, widgetRules, type WidgetKind } from '../pages'
 import { readingText, searchReadings, unitOf } from '../reading-text'
 

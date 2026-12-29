@@ -1,6 +1,6 @@
 import { onScopeDispose, ref, shallowRef, watch } from 'vue'
-import { usePosition } from '../../device'
-import { useNavigation, type Place } from '../../navigation'
+import { usePosition } from '../device'
+import { useNavigation, type Place } from '../navigation'
 
 /** Long enough not to ask at each letter. */
 const TYPING_PAUSE_MS = 250

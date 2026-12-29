@@ -1,0 +1,183 @@
+import type { AssistantTool } from '@e90/protocol'
+import { useTargets } from '../actions/targets'
+import { useDisplay, usePosition } from '../device'
+import { useNavigation, type Place, type Point } from '../navigation'
+import { usePreferences } from '../preferences/preferences'
+import { useStage } from '../stage/stage'
+import type { Music } from './music'
+import { settle } from './places'
+import { useReport } from './report'
+
+const SEARCH_TIMEOUT_MS = 8000
+
+/**
+ * - done: it is done, and this says it. Nothing more to add.
+ * - tell: what the assistant needs to answer with its own words
+ * - choices: several places, for the driver to choose
+ * - close: the driver wants nothing more
+ */
+export type Outcome = { done: string; detail?: string | null } | { tell: string } | { choices: Place[] } | { close: true }
+
+type Tool = Omit<AssistantTool, 'name'> & { run(args: never): Outcome | Promise<Outcome> }
+
+const object = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({ type: 'object', properties, required, additionalProperties: false })
+const oneOf = (values: readonly string[]) => ({ type: 'string', enum: values })
+
+/** What the assistant may do. The car itself is out of its reach: it reads it, and never commands it. */
+export function useTools({ music, spoken }: { music: Music; /** This exchange is a spoken one. */ spoken(): boolean }) {
+  const navigation = useNavigation()
+  const preferences = usePreferences()
+  const stage = useStage()
+  const targets = useTargets()
+  const report = useReport(music)
+  const { position } = usePosition()
+  const { turn } = useDisplay()
+  let choices: Place[] = []
+
+  const screens = () => ['Accueil', 'Choisir une destination', ...targets.value.map(({ view, label, group }) => (view ? `${group} : ${label}` : group))]
+
+  function leaveFor(place: Place) {
+    navigation.start(place)
+    stage.goHome()
+    return { done: `En route vers ${place.name}`, detail: place.detail }
+  }
+
+  const tools: Record<string, Tool> = {
+    go_to: {
+      description: 'Searches a place, an address or a business near the car and starts the guidance. Call it as soon as a destination is named.',
+      parameters: object({ place: { type: 'string', description: 'The place as said, in French, with its town when given. Example: "gare de Melun"' } }),
+      async run({ place }: { place: string }) {
+        const here: Point | null = position.value && [position.value.longitude, position.value.latitude]
+        const places = await navigation.find(place, here, AbortSignal.timeout(SEARCH_TIMEOUT_MS)).catch(() => null)
+        if (!places) return { tell: 'The search does not work right now.' }
+        const found = settle(place, places, here)
+        if (!found) return { tell: `Nothing found for "${place}". Ask for another name or the town.` }
+        if ('place' in found) return leaveFor(found.place)
+        choices = found.choices
+        return { choices }
+      },
+    },
+    choose_place: {
+      description: 'Starts the guidance to one of the numbered places on the screen, when the driver picks one by its number, its name or its town.',
+      parameters: object({ number: { type: 'integer', minimum: 1, maximum: 3 } }),
+      run({ number }: { number: number }) {
+        const place = choices[number - 1]
+        return place ? leaveFor(place) : { tell: 'There is no such number on the screen.' }
+      },
+    },
+    go_home_or_to_work: {
+      description: 'Starts the guidance to the home or to the workplace of the driver.',
+      parameters: object({ where: oneOf(['home', 'work']) }),
+      run({ where }: { where: 'home' | 'work' }) {
+        const place = preferences[where]
+        if (!place) return { tell: `The ${where} address is not set: it is done at a standstill, on the page to choose a destination.` }
+        return { ...leaveFor(place), done: where === 'home' ? 'En route vers la maison' : 'En route vers le travail' }
+      },
+    },
+    stop_guidance: {
+      description: 'Ends the current guidance.',
+      parameters: object({}),
+      run() {
+        if (!navigation.destination.value) return { tell: 'There is no guidance.' }
+        navigation.stop()
+        return { done: 'Guidage arrêté' }
+      },
+    },
+    set_route_options: {
+      description: 'Avoids toll roads or motorways, or allows them again. Only give what changes.',
+      parameters: object({ avoidTolls: { type: 'boolean' }, avoidMotorways: { type: 'boolean' } }, []),
+      run({ avoidTolls, avoidMotorways }: { avoidTolls?: boolean; avoidMotorways?: boolean }) {
+        const said: string[] = []
+        if (avoidTolls !== undefined) {
+          preferences.avoidTolls = avoidTolls
+          said.push(avoidTolls ? 'sans péage' : 'péages permis')
+        }
+        if (avoidMotorways !== undefined) {
+          preferences.avoidMotorways = avoidMotorways
+          said.push(avoidMotorways ? 'sans autoroute' : 'autoroutes permises')
+        }
+        if (navigation.destination.value) navigation.retry()
+        return { done: `Itinéraires ${said.join(', ')}` }
+      },
+    },
+    control_music: {
+      description: 'Plays, pauses, goes to the next or the previous track. Cannot search for a song.',
+      parameters: object({ action: oneOf(['play', 'pause', 'next', 'previous']) }),
+      run({ action }: { action: 'play' | 'pause' | 'next' | 'previous' }) {
+        if (!music.media.value) return { tell: 'No music source is connected.' }
+        if (action === 'play') music.play(spoken())
+        else music[action]()
+        return { done: { play: 'Musique', pause: 'Musique en pause', next: 'Morceau suivant', previous: 'Morceau précédent' }[action] }
+      },
+    },
+    open_screen: {
+      description: 'Shows one of the screens.',
+      parameters: object({ screen: oneOf(screens()) }),
+      run({ screen }: { screen: string }) {
+        const index = screens().indexOf(screen)
+        if (index < 0) return { tell: 'There is no such screen.' }
+        if (index === 0) stage.goHome()
+        else if (index === 1) {
+          if (stage.movement.value === 'rolling') return { tell: 'This screen only opens at a standstill, but a destination can be said now.' }
+          stage.openPlan()
+        } else {
+          const { app, view } = targets.value[index - 2]!
+          stage.open(app, view ?? undefined)
+        }
+        return { done: screen.split(' : ').at(-1)! }
+      },
+    },
+    orient_map: {
+      description: 'Turns the map with north up, or with the road ahead up.',
+      parameters: object({ up: oneOf(['north', 'heading']) }),
+      run({ up }: { up: 'north' | 'heading' }) {
+        preferences.mapOrientation = up
+        return { done: up === 'north' ? 'Nord en haut' : 'Carte dans le sens de la route' }
+      },
+    },
+    screen_off: {
+      description: 'Turns the display off. A button of the console brings it back.',
+      parameters: object({}),
+      run() {
+        void turn(false)
+        return { close: true }
+      },
+    },
+    read_car: {
+      description:
+        'The state of the car at this instant: speed, temperatures, fuel, range, consumption, doors, alerts, service, and also the current trip (arrival, distance left), the time and the music being played. Always call it before answering about any of these.',
+      parameters: object({}),
+      run: () => ({ tell: report() }),
+    },
+    end: {
+      description: 'Closes the assistant, when the driver says thank you, never mind or stop talking.',
+      parameters: object({}),
+      run: () => ({ close: true }),
+    },
+  }
+
+  return {
+    tools: Object.entries(tools).map(([name, { description, parameters }]) => ({ name, description, parameters })),
+    leaveFor,
+    async run(name: string, args: string): Promise<Outcome> {
+      const tool = tools[name]
+      return tool ? tool.run(JSON.parse(args) as never) : { tell: 'There is no such tool.' }
+    },
+  }
+}
+
+export const instructions = `You are the voice of the screen of a car, a BMW 318d from 2009. You talk with its driver, who may be driving.
+# Language
+Always French, tutoiement, plain and calm. Never English.
+# Length
+One sentence, 20 words at most: it is read at a glance. No list, no markdown, no greeting, no "bien sûr", no question back, no offer of further help.
+# Tools
+Act at once, without announcing it and without asking for confirmation. Several requests in one sentence: call all the tools together.
+Only tools know about the car, the trip and the music. Never guess a value: when it is "inconnu", say the car does not give it.
+Say numbers with their unit, rounded as one would say them aloud. Mention a value that is not normal.
+About an alert, say what it means and what to do. When it asks to stop, say so first.
+After several places were found, ask which one in 8 words at most: they are already on the screen, do not read them.
+# Limits
+You cannot lock, open, heat or change anything on the car, call, send messages, search for songs, nor know the weather or the traffic. Say so in a few words.
+A general question gets a very short answer when you know it.
+If the words are unclear or only noise, ask to repeat in 4 words.`

@@ -5,7 +5,7 @@ export type Notice = {
   id: string
   severity: CheckControlSeverity
   text: string
-  /** Seconds on screen. null: as long as it is true. */
+  /** Seconds on screen, from the moment it was told. null: as long as it is true. May change on the way. */
   lasting: number | null
   /** Seconds during which the same thing is not told a second time. */
   silence: number
@@ -18,7 +18,7 @@ const rank: Record<CheckControlSeverity, number> = { stop: 0, warning: 1, info: 
 /** Decides what deserves the driver's eyes, and for how long. Times in seconds. */
 export function createQueue() {
   /** In order of arrival. Those whose time is over stay as long as they are true, so that they are not told again. */
-  const entries = new Map<string, { notice: Notice; until: number; standing: boolean }>()
+  const entries = new Map<string, { notice: Notice; since: number; hushed: boolean; standing: boolean }>()
   const toldAt = new Map<string, number>()
 
   function tell(notice: Notice, now: number, standing: boolean) {
@@ -29,8 +29,10 @@ export function createQueue() {
     }
     const silent = now - (toldAt.get(notice.id) ?? -Infinity) < notice.silence
     if (!silent) toldAt.set(notice.id, now)
-    entries.set(notice.id, { notice, until: silent ? now : now + (notice.lasting ?? Infinity), standing })
+    entries.set(notice.id, { notice, since: now, hushed: silent, standing })
   }
+
+  const ends = () => [...entries.values()].map(({ notice, since, hushed }) => ({ notice, until: hushed ? -Infinity : since + (notice.lasting ?? Infinity) }))
 
   return {
     /** Everything that is true now. What is no longer in the list goes away. */
@@ -41,18 +43,18 @@ export function createQueue() {
     },
     /** Something that just happened. */
     push: (notice: Notice, now: number) => tell(notice, now, false),
-    dismiss(id: string, now: number) {
+    dismiss(id: string) {
       const entry = entries.get(id)
-      if (entry) entry.until = now
+      if (entry) entry.hushed = true
     },
     /** Most severe first, then in order of arrival. The others are only counted elsewhere. */
     visible: (now: number): Notice[] =>
-      [...entries.values()]
+      ends()
         .filter(({ until }) => until > now)
         .map(({ notice }) => notice)
         .sort((a, b) => rank[a.severity] - rank[b.severity])
         .slice(0, MAX_VISIBLE),
     /** When the next one goes away by itself, Infinity when none will. */
-    nextEnd: (now: number) => Math.min(...[...entries.values()].map(({ until }) => until).filter(until => until > now), Infinity),
+    nextEnd: (now: number) => Math.min(...ends().map(({ until }) => until).filter(until => until > now), Infinity),
   }
 }

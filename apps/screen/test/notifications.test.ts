@@ -48,6 +48,16 @@ test('an order to stop stays until it is gone, comes first, and is told again ea
   expect(texts(queue.visible(5002))).toEqual(['oil'])
 })
 
+test('an order to stop makes way for its telltale, and is back as soon as nothing else says it', () => {
+  const queue = createQueue()
+  queue.sync([{ ...stop('belt'), lasting: 10 }], 0)
+  expect(queue.visible(11)).toEqual([])
+  queue.sync([stop('belt')], 20)
+  expect(texts(queue.visible(20))).toEqual(['belt'])
+  queue.sync([{ ...stop('belt'), lasting: 10 }], 30)
+  expect(queue.visible(30)).toEqual([])
+})
+
 test('a burst shows the most severe only, and never parades afterwards', () => {
   const queue = createQueue()
   queue.sync([warning('a'), warning('b'), warning('c'), warning('d'), stop('oil')], 0)
@@ -61,7 +71,7 @@ test('an event outlives the next change of what is true, and can be sent away', 
   queue.push(warning('phone'), 0)
   queue.sync([], 1)
   expect(texts(queue.visible(1))).toEqual(['phone'])
-  queue.dismiss('phone', 2)
+  queue.dismiss('phone')
   expect(queue.visible(2)).toEqual([])
 })
 

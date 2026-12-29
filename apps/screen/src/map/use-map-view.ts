@@ -1,28 +1,30 @@
 import { computed, onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
+import { useDangers } from '../danger'
 import { usePosition } from '../device'
-import { useNavigation } from '../navigation'
+import { useNavigation, type Point } from '../navigation'
 import { usePreferences } from '../preferences/preferences'
-import type { Layout } from '../stage/layouts'
+import { showsMap, type Layout } from '../stage/layouts'
 import { useStage } from '../stage/stage'
 import { createCameraMan, drivingZoom, fit, shift, steadyZoom, type Camera } from './camera'
-import { useMapControl } from './map-control'
+import { HAND_SLACK, useMapControl } from './map-control'
 import type { MapScene, Names } from './map-scene'
 import { createRouteLine } from './route-line'
 import { createTracker, offset, type Fix, type Pose } from './tracker'
 
 const PARIS: Camera = { longitude: 2.349, latitude: 48.853, zoom: 10.5, bearing: 0, pitch: 0, focusX: 960, focusY: 360 }
-/** The map app keeps its left side for its panel. */
-const APP_FOCUS = { focusX: 1310, focusY: 470 }
-const APP_FRAME = { left: 850, right: 1880, top: 60, bottom: 660 }
-const HOME_FRAME = { left: 640, right: 1840, top: 70, bottom: 580 }
+/** The panel to choose a place keeps the left side, the buttons of the map the right one. */
+const PLAN_FRAME = { left: 800, right: 1770, top: 90, bottom: 660 }
+const DRIVE_FRAME = { left: 760, right: 1770, top: 110, bottom: 560 }
 const OVERVIEW_ZOOM = 15.5
 /** Parked at home: a still picture in the corner, a little turned. */
 const RESTING = { zoom: 15.4, bearing: -24, pitch: 45 }
-/** Parked in the map app: a plain map to look around. */
-const READING = { zoom: 15, bearing: 0, pitch: 0 }
+/** Choosing a place: a plain map to look around. */
+const READING_ZOOM = 15
 const TILT = 55
 /** North up, the road ahead may be anywhere: the car goes up to the middle. */
 const NORTH_FOCUS_Y = 380
+/** In the middle of what the keyboard leaves of the map. */
+const COVERED_FOCUS_Y = 120
 /** Metres a parked car may seem to move by without the still picture following. */
 const RESTING_SLACK = 25
 /** Pixels under which a new picture would not be seen, and over which each one counts. Between the two, one frame in two is enough. */
@@ -35,7 +37,6 @@ const KMH = 3.6
 const MANEUVER = { before: 45, after: 50 }
 const BACK_TO_CAR_MS = 15_000
 const HOLD_MS = 550
-const HOLD_SLACK = 12
 
 /** Puts the map to life in `container`, with `marker` standing where the car is and `horizon` darkening the far end when tilted. */
 export function useMapView(
@@ -48,18 +49,29 @@ export function useMapView(
   const navigation = useNavigation()
   const preferences = usePreferences()
   const { position } = usePosition()
+  const { marks: dangers } = useDangers()
 
-  const inApp = computed(() => stage.app.value === 'map')
-  const active = computed(() => stage.phase.value !== 'off' && (stage.app.value === null || inApp.value))
+  const planning = computed(() => stage.mode.value === 'plan')
+  const active = computed(() => stage.phase.value !== 'off' && stage.app.value === null)
   /** At home and parked, the map is scenery: it must not cost a frame. */
-  const resting = computed(() => stage.mode.value === 'showroom' && !inApp.value)
-  const parked = computed(() => stage.movement.value === 'parked')
+  const resting = computed(() => stage.mode.value === 'showroom')
+  /** Beside the car, the map is not moved by hand: touching it opens it. */
+  const beside = computed(() => resting.value || stage.mode.value === 'split')
   const route = computed(() => navigation.route.value?.points ?? null)
   const line = computed(() => route.value && createRouteLine(route.value))
-  const whole = computed(() => route.value && fit(route.value, inApp.value ? APP_FRAME : HOME_FRAME, OVERVIEW_ZOOM))
+  const place = computed((): Point | null => {
+    const target = navigation.previewed.value ?? navigation.destination.value
+    return target && [target.longitude, target.latitude]
+  })
+  /** Until the road is known, where one is and where one goes. */
+  const ends = computed((): Point[] | null => {
+    if (route.value) return route.value
+    return place.value && position.value && [[position.value.longitude, position.value.latitude], place.value]
+  })
+  const whole = computed(() => ends.value && fit(ends.value, planning.value ? PLAN_FRAME : DRIVE_FRAME, OVERVIEW_ZOOM))
   const names = computed((): Names => {
     if (resting.value) return 'none'
-    return navigation.destination.value && control.view.value === 'follow' && !parked.value ? 'few' : 'all'
+    return navigation.destination.value && control.view.value === 'follow' && !planning.value ? 'few' : 'all'
   })
   const next = computed(() => navigation.progress.value?.next ?? null)
 
@@ -78,7 +90,8 @@ export function useMapView(
   let frame = 0
   let last = 0
   const fingers = new Set<number>()
-  let holding: { x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null
+  /** A finger that has not moved since it came down. */
+  let holding: { x: number; y: number; timer?: ReturnType<typeof setTimeout> } | null = null
   let returning: ReturnType<typeof setTimeout> | undefined
 
   const seconds = () => performance.now() / 1000
@@ -89,24 +102,23 @@ export function useMapView(
 
   function target(): Camera {
     if (!pose) return { ...PARIS, ...focus() }
-    const place = { longitude: pose.longitude, latitude: pose.latitude }
+    const here = { longitude: pose.longitude, latitude: pose.latitude }
     if (control.view.value === 'overview' && whole.value) return whole.value
-    if (resting.value) return { ...place, ...RESTING, ...focus() }
+    if (resting.value) return { ...here, ...RESTING, ...focus() }
     const byHand = control.zoom.value
-    if (inApp.value && parked.value) return { ...place, ...READING, zoom: READING.zoom + byHand, ...focus() }
+    if (planning.value) return { ...here, zoom: READING_ZOOM + byHand, ...turned(), ...focus() }
     zoom = steadyZoom(zoom, drivingZoom(followed!.speed * KMH, navigation.progress.value?.nextDistance ?? null))
-    const north = preferences.mapOrientation === 'north'
-    return {
-      ...place,
-      zoom: zoom + byHand,
-      bearing: north ? 0 : (pose.heading ?? 0),
-      pitch: preferences.mapTilt && !north ? TILT : 0,
-      ...focus(),
-    }
+    return { ...here, zoom: zoom + byHand, ...turned(), ...focus() }
+  }
+
+  function turned(): Pick<Camera, 'bearing' | 'pitch'> {
+    if (preferences.mapOrientation === 'north') return { bearing: 0, pitch: 0 }
+    return { bearing: pose?.heading ?? 0, pitch: preferences.mapTilt && !planning.value ? TILT : 0 }
   }
 
   function focus(): Pick<Camera, 'focusX' | 'focusY'> {
-    const { focusX, focusY }: Pick<Layout, 'focusX' | 'focusY'> = inApp.value ? APP_FOCUS : stage.layout
+    const { focusX, focusY }: Pick<Layout, 'focusX' | 'focusY'> = stage.layout
+    if (control.covered.value) return { focusX, focusY: COVERED_FOCUS_Y }
     return { focusX, focusY: preferences.mapOrientation === 'north' ? Math.min(focusY, NORTH_FOCUS_Y) : focusY }
   }
 
@@ -158,10 +170,10 @@ export function useMapView(
     wake()
   }
 
+  /** Rolling, a map left alone goes back to the car. */
   function planReturn() {
     clearTimeout(returning)
-    const wanted = control.view.value !== 'follow' && (!inApp.value || !parked.value)
-    if (wanted) returning = setTimeout(() => (fingers.size ? planReturn() : control.follow()), BACK_TO_CAR_MS)
+    if (control.touches.value && stage.mode.value === 'drive') returning = setTimeout(control.follow, BACK_TO_CAR_MS)
   }
 
   async function load() {
@@ -171,16 +183,15 @@ export function useMapView(
     const { createMapScene } = await import('./map-scene')
     const created = await createMapScene(container.value!, target(), {
       drawn: placeMarker,
-      handled() {
-        if (control.view.value !== 'free') control.release()
-        planReturn()
-      },
+      handled: control.release,
     })
     if (disposed) return created.dispose()
     scene = created
     watch([line, () => next.value?.at], drawRoute, { immediate: true })
-    watch([route, control.picked], drawPins, { immediate: true })
+    watch([place, control.picked], drawPins, { immediate: true })
     watch(names, scene.setNames, { immediate: true })
+    watch(dangers, scene.setDangers, { immediate: true })
+    watch(resting, on => scene!.showDangers(!on), { immediate: true })
     cameraMan.cut()
     wake()
   }
@@ -193,8 +204,8 @@ export function useMapView(
   }
 
   function drawPins() {
-    const place = route.value?.at(-1) ?? control.picked.value
-    scene!.setPins(place ? [place] : [])
+    const pin = place.value ?? control.picked.value
+    scene!.setPins(pin ? [pin] : [])
   }
 
   watch(
@@ -213,9 +224,17 @@ export function useMapView(
     },
     { immediate: true },
   )
-  watch([control.view, inApp], leave)
-  watch(route, () => control.view.value === 'overview' && leave())
-  watch([control.view, inApp, parked], planReturn)
+  watch(stage.mode, () => {
+    control.follow()
+    wake()
+  })
+  watch([control.view, planning, control.covered], leave)
+  watch([route, place], () => {
+    if (control.view.value !== 'overview') return
+    if (ends.value) leave()
+    else control.follow()
+  })
+  watch(control.touches, planReturn)
   watch(control.zoom, (steps, before) => {
     if (control.view.value === 'follow') return wake()
     control.release()
@@ -225,7 +244,11 @@ export function useMapView(
     drivenStale = true
     wake()
   })
-  watch([stage.mode, parked, () => preferences.mapOrientation, () => preferences.mapTilt], wake)
+  watch([() => preferences.mapOrientation, () => preferences.mapTilt], () => {
+    if (control.view.value !== 'free') return leave()
+    const { bearing, pitch } = turned()
+    scene?.turn(bearing, pitch)
+  })
   watch(active, on => {
     if (!on) return
     cameraMan.cut()
@@ -251,27 +274,33 @@ export function useMapView(
   }
 
   return {
-    /** The map cannot be dragged from under the car while it is only guessed. */
-    resting,
+    beside,
     estimated: computed(() => position.value?.source !== 'satellites'),
     /** Without a direction there is a place, but no arrow. */
     heading: computed(() => position.value?.heading ?? followed?.heading ?? null),
     located: computed(() => position.value !== null || followed !== null),
-    credited: computed(() => inApp.value || stage.mode.value === 'guide'),
+    credited: computed(() => planning.value || stage.mode.value === 'drive'),
     press(event: PointerEvent) {
       fingers.add(event.pointerId)
       release()
-      if (!inApp.value || fingers.size > 1) return
+      if (fingers.size > 1) return
       const { offsetX: x, offsetY: y } = event
-      const timer = setTimeout(() => scene && control.pick(scene.onMap(x, y)), HOLD_MS)
+      const picks = planning.value && !navigation.destination.value
+      const timer = picks ? setTimeout(() => scene && control.pick(scene.onMap(x, y)), HOLD_MS) : undefined
       holding = { x, y, timer }
     },
     drag(event: PointerEvent) {
-      if (holding && Math.hypot(event.offsetX - holding.x, event.offsetY - holding.y) > HOLD_SLACK) release()
+      // Beside the car there is nothing to drag: a finger that slips still opens the map.
+      if (holding && !beside.value && Math.hypot(event.offsetX - holding.x, event.offsetY - holding.y) > HAND_SLACK) release()
     },
     lift(event: PointerEvent) {
+      const held = holding
       release()
-      if (fingers.delete(event.pointerId) && !fingers.size && control.view.value !== 'free') leave()
+      if (!fingers.delete(event.pointerId) || fingers.size) return
+      if (control.view.value !== 'free') leave()
+      if (!held || event.type !== 'pointerup' || stage.phase.value !== 'home') return
+      if (stage.mode.value === 'drive') control.touch()
+      else if (beside.value && showsMap(stage.layout, held.x, held.y)) stage.openPlan()
     },
   }
 }

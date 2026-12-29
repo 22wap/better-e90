@@ -22,6 +22,7 @@ export function createDevice(link: DeviceLink): Device {
     position: shallowRef(null),
     media: shallowRef(null),
     bluetooth: shallowRef(null),
+    projection: shallowRef(null),
     wifi: shallowRef(null),
     display: shallowRef(null),
     system: shallowRef(null),

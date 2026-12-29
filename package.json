@@ -7,6 +7,12 @@
   "scripts": {
     "dev": "bun run scripts/dev.ts",
     "check": "bun run --filter '*' check",
-    "test": "bun run --filter '*' test"
+    "test": "bun run --filter '*' test",
+    "bench": "bun run --cwd apps/screen bench/bench.ts"
+  },
+  "devDependencies": {
+    "@mapbox/vector-tile": "^3.0.0",
+    "pbf": "^5.2.1",
+    "pmtiles": "^4.5.0"
   }
 }

@@ -91,6 +91,3 @@ export function usePages(): Ref<Page[]> {
   }
   return pages
 }
-
-/** The page the driver left, until the screen restarts. */
-export const lastPage = ref<number | null>(null)

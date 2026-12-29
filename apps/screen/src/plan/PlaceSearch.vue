@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { ArrowLeft, MapPin } from 'lucide-vue-next'
+import { MapPin } from 'lucide-vue-next'
 import { onMounted, useTemplateRef } from 'vue'
-import { usePosition } from '../../device'
-import type { Place } from '../../navigation'
-import { formatDistance } from '../../navigation/format'
-import { metresBetween } from '../../navigation/geometry'
-import BaseButton from '../../ui/BaseButton.vue'
+import { usePosition } from '../device'
+import type { Place } from '../navigation'
+import { formatDistance } from '../navigation/format'
+import { metresBetween } from '../navigation/geometry'
+import ScreenKeyboard from '../ui/ScreenKeyboard.vue'
+import PanelHead from './PanelHead.vue'
 import PlaceRow from './PlaceRow.vue'
-import ScreenKeyboard from './ScreenKeyboard.vue'
 import { usePlaceSearch } from './use-place-search'
 
 /** Fills an app (1816 x 720). What is put inside shows until something is typed. */
@@ -26,10 +26,9 @@ const away = ({ longitude, latitude }: Place) =>
 <template>
   <div class="search">
     <div class="list">
-      <div class="field">
-        <BaseButton class="back" label="Retour" :icon="ArrowLeft" icon-only quiet @click="emit('cancel')" />
+      <PanelHead @back="emit('cancel')">
         <input ref="field" v-model="text" inputmode="none" autocomplete="off" spellcheck="false" :placeholder="placeholder" :aria-label="placeholder" />
-      </div>
+      </PanelHead>
       <div class="results">
         <p v-if="failed" class="empty">Recherche indisponible</p>
         <slot v-else-if="!places" />
@@ -75,23 +74,14 @@ const away = ({ longitude, latitude }: Place) =>
   padding: var(--space-3) var(--space-3) 0;
   border-right: 1px solid var(--line);
 }
-.field {
-  display: flex;
-  flex: none;
-  align-items: center;
-  height: 80px;
-  border-bottom: 2px solid var(--text-dim);
-}
-/* The arrow stands above the icons of the list. */
-.back {
-  margin-left: -13px;
-}
 input {
   flex: 1;
   min-width: 0;
-  height: 100%;
+  height: 72px;
   padding: 0 var(--space-1);
   border: 0;
+  border-bottom: 2px solid var(--text);
+  border-radius: 0;
   outline: 0;
   background: none;
   color: var(--text);
@@ -104,6 +94,7 @@ input::placeholder {
 }
 .results {
   flex: 1;
+  margin-top: var(--space-2);
   overflow-y: auto;
   scrollbar-width: none;
 }
@@ -118,5 +109,23 @@ input::placeholder {
   place-items: center;
   height: 480px;
   border-top: 1px solid var(--line);
+}
+
+/* Inside a `typing` transition: the keyboard rises from the edge, over what stays in place. */
+.typing-enter-active .keys,
+.typing-leave-active .keys {
+  transition: transform 0.25s var(--ease-out);
+}
+.typing-enter-active .list,
+.typing-leave-active .list {
+  transition: opacity 0.25s ease-out;
+}
+.typing-enter-from .keys,
+.typing-leave-to .keys {
+  transform: translateY(100%);
+}
+.typing-enter-from .list,
+.typing-leave-to .list {
+  opacity: 0;
 }
 </style>

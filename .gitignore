@@ -4,3 +4,7 @@ dist
 # Too big or not ours to publish: see scripts/fetch-map.ts and scene/car/model.ts
 apps/screen/public/models/*.glb
 apps/screen/public/map/
+# Built by scripts/build-routes.ts
+/data/
+# Keys stay on the machine
+.env*

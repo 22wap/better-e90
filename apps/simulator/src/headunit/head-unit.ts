@@ -5,6 +5,7 @@ import { BluetoothAdapter } from './bluetooth'
 import { Screen } from './display'
 import { Player } from './player'
 import { Positioning } from './position'
+import { Projector } from './projection'
 import { WifiAdapter } from './wifi'
 
 /** What the head unit can tell of the car around it. */
@@ -20,6 +21,7 @@ export class HeadUnit {
   private readonly position = new Positioning()
   private readonly player = new Player()
   private readonly bluetooth = new BluetoothAdapter()
+  private readonly projection = new Projector()
   private readonly wifi = new WifiAdapter()
   private readonly display = new Screen()
 
@@ -37,6 +39,8 @@ export class HeadUnit {
     'bluetooth.connect': ({ id }) => this.bluetooth.connect(id),
     'bluetooth.disconnect': ({ id }) => this.bluetooth.disconnect(id),
     'bluetooth.forget': ({ id }) => this.bluetooth.forget(id),
+    'projection.open': () => this.projection.show(),
+    'projection.close': () => this.projection.hide(),
     'wifi.setEnabled': ({ enabled }) => this.wifi.setEnabled(enabled),
     'wifi.search': () => this.wifi.search(),
     'wifi.connect': ({ name, password }) => this.wifi.connect(name, password),
@@ -56,6 +60,7 @@ export class HeadUnit {
       position: this.position.current,
       media: this.player.current,
       bluetooth: this.bluetooth.current,
+      projection: this.projection.current,
       wifi: this.wifi.current,
       display: this.display.current,
       system,
@@ -101,15 +106,20 @@ export class HeadUnit {
         return this.player[action.press]()
       case 'phone':
         if (action.event === 'ask') return this.bluetooth.receivePairing()
-        return action.event === 'connect' ? this.bluetooth.connectPhone() : this.bluetooth.disconnectPhone()
+        if (action.event === 'connect') return action.which ? this.bluetooth.bringPhone(action.which) : this.bluetooth.connectPhone()
+        return this.bluetooth.disconnectPhone()
+      case 'projection':
+        return action.open ? this.projection.show() : this.projection.hide()
       case 'satellites':
         return this.position.setSatellites(action.visible)
       case 'moveTo':
-        return this.position.moveTo([action.longitude, action.latitude])
+        return this.position.moveTo([action.longitude, action.latitude], action.road)
     }
   }
 
   private followPhone() {
-    this.player.follow(this.bluetooth.phone?.name ?? null)
+    const { phone } = this.bluetooth
+    this.player.follow(phone?.name ?? null)
+    this.projection.follow(phone?.id ?? null)
   }
 }

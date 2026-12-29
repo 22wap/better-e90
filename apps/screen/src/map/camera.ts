@@ -120,7 +120,10 @@ function createSpring(seconds: number) {
   }
 }
 
+/** Seconds to glide to another view, or just to catch up with a car that went on under a resting finger. */
 const GLIDE = 0.9
+const CATCH_UP = 0.3
+const CLOSE_BY = 40
 const NEAR = { zoom: 0.002, degrees: 0.05 }
 
 /** Moves the view towards where it should be, which itself moves with the car. */
@@ -128,7 +131,8 @@ export function createCameraMan() {
   const springs = { zoom: createSpring(0.8), bearing: createSpring(0.35), pitch: createSpring(0.4) }
   /** Zoom, bearing and pitch as they follow, before any glide. */
   let current: Pick<Camera, 'zoom' | 'bearing' | 'pitch'> | null = null
-  let glide: { from: Camera; elapsed: number } | null = null
+  /** `lasts`: known at the first step only, as it depends on how far the target is. */
+  let glide: { from: Camera; elapsed: number; lasts: number | null } | null = null
   let settled = false
 
   return {
@@ -140,7 +144,7 @@ export function createCameraMan() {
     /** Leaves from this view, whatever the target is. */
     glideFrom(from: Camera) {
       current = null
-      glide = { from, elapsed: 0 }
+      glide = { from, elapsed: 0, lasts: null }
     },
     step(target: Camera, dt: number): Camera {
       if (!current) {
@@ -163,11 +167,12 @@ export function createCameraMan() {
       const following = { ...target, ...current }
       if (!glide) return following
       glide.elapsed += dt
-      if (glide.elapsed >= GLIDE) {
+      glide.lasts ??= shift(glide.from, following) < CLOSE_BY ? CATCH_UP : GLIDE
+      if (glide.elapsed >= glide.lasts) {
         glide = null
         return following
       }
-      return mixCameras(glide.from, following, ease(glide.elapsed / GLIDE))
+      return mixCameras(glide.from, following, ease(glide.elapsed / glide.lasts))
     },
     get settled() {
       return settled && !glide

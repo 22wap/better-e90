@@ -24,7 +24,7 @@ function road(...corners: [x: number, y: number, maneuver?: Maneuver][]): Route 
     }
     if (maneuver) steps.push({ maneuver, exit: null, turn: null, instruction: maneuver, road: `${maneuver} ${at}`, at, end: at, distance: 0, duration: 0 })
   })
-  return { points: corners.map(([x, y]) => ground(x, y)), distance, duration: distance / 10, steps }
+  return { points: corners.map(([x, y]) => ground(x, y)), distance, duration: distance / 10, steps, speedLimits: [] }
 }
 
 const destination: Place = { name: 'Chez Paul', detail: null, longitude: 4.9, latitude: 45.8 }
@@ -261,4 +261,17 @@ test('a place nearby comes before its namesake far away', () => {
   })
   const answer = { features: [street('Bordeaux', [-0.57, 44.84], 0.78), street('Millery', [4.78, 45.63], 0.71)] }
   expect(readPlaces(answer, [4.85, 45.75]).map(({ detail }) => detail)).toEqual(['00000 Millery', '00000 Bordeaux'])
+})
+
+test('a road already known is followed at once, and asking for one changes nothing', async () => {
+  const route = road([0, 0, 'depart'], [0, 500, 'arrive'])
+  const car = drive(route)
+  car.stand(0, 0, 0, 0)
+  const known = await car.navigation.roadTo(destination, new AbortController().signal)
+  expect(car.navigation.status.value).toBe('idle')
+  expect(car.navigation.route.value).toBeNull()
+  car.navigation.start(destination, known)
+  expect(car.navigation.status.value).toBe('guiding')
+  expect(car.navigation.progress.value).not.toBeNull()
+  expect(car.asked).toHaveLength(1)
 })

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Pencil } from 'lucide-vue-next'
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { useStage } from '../../stage/stage'
 import BaseButton from '../../ui/BaseButton.vue'
-import { lastPage, usePages, type Page } from './pages'
+import { usePages, type Page } from './pages'
 import PageView from './PageView.vue'
 
 const PageEditor = defineAsyncComponent(() => import('./edit/PageEditor.vue'))
@@ -12,15 +13,19 @@ const SLACK = 24
 const TURN = 140
 
 const pages = usePages()
-const page = computed(() => pages.value.find(({ id }) => id === lastPage.value) ?? pages.value[0]!)
+const stage = useStage()
+/** A page removed since a button was set to it: the first one. */
+const page = computed(() => pages.value.find(({ id }) => String(id) === stage.views.data) ?? pages.value[0]!)
 const editing = ref(false)
 const direction = ref<'next' | 'previous'>('next')
 
-function open(target: Page) {
-  if (target.id === page.value.id) return
-  direction.value = pages.value.indexOf(target) > pages.value.indexOf(page.value) ? 'next' : 'previous'
-  lastPage.value = target.id
-}
+const open = ({ id }: Page) => stage.open('data', String(id))
+
+// Whoever asked for the page: a finger here, or a button of the car while the pages are being changed.
+watch(page, (now, before) => {
+  direction.value = pages.value.indexOf(now) > pages.value.indexOf(before) ? 'next' : 'previous'
+  if (now.id !== before.id) editing.value = false
+})
 
 let from: { x: number; y: number } | null = null
 let slid = false

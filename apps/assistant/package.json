@@ -1,0 +1,13 @@
+{
+  "name": "@e90/assistant",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/main.ts",
+    "check": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": { "@e90/protocol": "workspace:*" },
+  "devDependencies": { "@types/bun": "latest", "typescript": "^5.9.0" }
+}

@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { createCameraMan, drivingZoom, fit, mixCameras, shift, type Camera } from '../src/map/camera'
+import { createMapControl } from '../src/map/map-control'
 import { createRouteLine, toWorld } from '../src/map/route-line'
 import { createTracker, offset, turnBetween, type Fix } from '../src/map/tracker'
 import type { Point } from '../src/navigation/types'
+import { layouts, showsMap } from '../src/stage/layouts'
 
 const paris = { longitude: 2.35, latitude: 48.85 }
 const DEGREE = 111_195
@@ -118,6 +120,50 @@ describe('camera', () => {
     }
     expect(man.settled).toBeTrue()
     expect(view).toEqual(target)
+  })
+
+  test('after a tap, soon catches up with the car', () => {
+    const framesFrom = (from: Camera) => {
+      const man = createCameraMan()
+      man.step(camera(), 0)
+      man.glideFrom(from)
+      let frames = 0
+      do man.step(camera(), 1 / 60)
+      while (++frames && !man.settled)
+      return frames
+    }
+    expect(framesFrom(camera({ focusX: 970 }))).toBeLessThan(25)
+    expect(framesFrom(camera({ focusX: 1500 }))).toBeGreaterThan(45)
+  })
+})
+
+describe('by hand', () => {
+  test('going back to the car forgets what the hand did', () => {
+    const map = createMapControl()
+    map.zoomBy(1)
+    map.release()
+    expect(map.touches.value).toBeGreaterThan(0)
+    map.follow()
+    expect([map.view.value, map.zoom.value, map.touches.value]).toEqual(['follow', 0, 0])
+  })
+
+  test('zooming past the limit is not to be undone step by step', () => {
+    const map = createMapControl()
+    for (let press = 0; press < 20; press++) map.zoomBy(1)
+    const closest = map.zoom.value
+    map.zoomBy(-1)
+    expect(map.zoom.value).toBe(closest - 1)
+    expect(closest).toBeLessThan(5)
+  })
+
+  test('beside the car, only the part of the map one sees opens it', () => {
+    expect(showsMap(layouts.showroom, 1880, 40)).toBeTrue()
+    expect(showsMap(layouts.showroom, 1500, 200)).toBeTrue()
+    expect(showsMap(layouts.showroom, 300, 300)).toBeFalse()
+    expect(showsMap(layouts.showroom, 1880, 580)).toBeFalse()
+    expect(showsMap(layouts.split, 1880, 580)).toBeTrue()
+    expect(showsMap(layouts.split, 1880, 660)).toBeFalse()
+    expect(showsMap(layouts.split, 610, 388)).toBeFalse()
   })
 })
 

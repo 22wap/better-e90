@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { BriefcaseBusiness, House } from 'lucide-vue-next'
 import { ref } from 'vue'
-import type { Place } from '../../../navigation/types'
-import { usePreferences } from '../../../preferences/preferences'
-import PlaceSearch from '../../map/PlaceSearch.vue'
-import ActionRow from '../controls/ActionRow.vue'
+import { usePreferences, type Preferences } from '../../../preferences/preferences'
+import BaseButton from '../../../ui/BaseButton.vue'
+import ChoiceList from '../controls/ChoiceList.vue'
 import SegmentedChoice from '../controls/SegmentedChoice.vue'
 import SettingGroup from '../controls/SettingGroup.vue'
 import ToggleRow from '../controls/ToggleRow.vue'
@@ -14,20 +12,23 @@ const orientations = [
   { value: 'heading', label: 'Sens de la marche' },
   { value: 'north', label: 'Nord en haut' },
 ] as const
-const addresses = [
-  { key: 'home', label: 'Domicile', icon: House, placeholder: 'Adresse du domicile' },
-  { key: 'work', label: 'Travail', icon: BriefcaseBusiness, placeholder: 'Adresse du travail' },
+const zones = [
+  { value: 'off', label: 'Désactivées' },
+  { value: 'zones', label: 'Zones de danger', detail: 'Un tronçon de route où rester attentif' },
+  { value: 'exact', label: 'Position exacte des radars', detail: 'L’emplacement de chaque radar' },
 ] as const
 
 const preferences = usePreferences()
-/** The address being looked for. */
-const sought = ref<(typeof addresses)[number] | null>(null)
+/** The driver is asked once whether they take the exact positions on themselves. */
+const asking = ref(false)
 
-const describe = (place: Place | null) => (place ? [place.name, place.detail].filter(Boolean).join(', ') : 'Pas encore définie')
-
-function pick(place: Place) {
-  if (sought.value) preferences[sought.value.key] = place
-  sought.value = null
+function choose(value: Preferences['dangerZones']) {
+  if (value === 'exact' && preferences.dangerZones !== 'exact') asking.value = true
+  else preferences.dangerZones = value
+}
+function accept() {
+  preferences.dangerZones = 'exact'
+  asking.value = false
 }
 </script>
 
@@ -49,33 +50,39 @@ function pick(place: Place) {
       </SettingGroup>
     </template>
     <template #right>
-      <SettingGroup title="Adresses">
-        <ActionRow
-          v-for="address in addresses"
-          :key="address.key"
-          :label="address.label"
-          :detail="describe(preferences[address.key])"
-          :icon="address.icon"
-          :action="{ label: preferences[address.key] ? 'Modifier' : 'Définir', run: () => void (sought = address) }"
-          :remove="preferences[address.key] ? { label: 'Effacer', run: () => void (preferences[address.key] = null) } : undefined"
-        />
+      <SettingGroup v-if="asking" title="Position exacte des radars">
+        <div class="question">
+          <p>En France, afficher la position exacte des radars est interdit (Code de la route, article R413-15).</p>
+          <p>Si vous l’activez, c’est sous votre seule responsabilité.</p>
+          <div class="answers">
+            <BaseButton label="Annuler" @click="asking = false" />
+            <BaseButton label="Activer" @click="accept" />
+          </div>
+        </div>
+      </SettingGroup>
+      <SettingGroup v-else title="Alertes sur la route">
+        <ChoiceList label="Alertes sur la route" :options="zones" :chosen="preferences.dangerZones" @choose="choose" />
       </SettingGroup>
     </template>
   </TwoColumns>
-  <Teleport v-if="sought" to=".settings">
-    <div class="search">
-      <PlaceSearch :placeholder="sought.placeholder" @pick="pick" @cancel="sought = null" />
-    </div>
-  </Teleport>
 </template>
 
 <style scoped>
 .orientation {
   margin-bottom: var(--space-2);
 }
-.search {
-  position: absolute;
-  inset: 0;
-  background: var(--background);
+.question {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  line-height: 1.4;
+}
+.question p {
+  margin-bottom: var(--space-2);
+}
+.answers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 </style>

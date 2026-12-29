@@ -58,9 +58,12 @@ h2,
 h3,
 p,
 ul,
-ol {
+ol,
+fieldset {
+  min-width: 0;
   margin: 0;
   padding: 0;
+  border: 0;
   list-style: none;
 }
 
@@ -234,7 +237,7 @@ progress::-moz-progress-bar {
 .bench {
   display: grid;
   grid-template-rows: max-content max-content minmax(220px, 1fr);
-  grid-template-areas: 'stage side' 'quick side' 'signals side';
+  grid-template-areas: 'stage side' 'quick side' 'dock side';
   grid-template-columns: minmax(0, 1fr) 380px;
   gap: 10px;
   height: calc(100vh - var(--bar));
@@ -250,7 +253,7 @@ progress::-moz-progress-bar {
 }
 
 .bench.actualSize {
-  grid-template-areas: 'stage stage' 'quick side' 'signals side';
+  grid-template-areas: 'stage stage' 'quick side' 'dock side';
 }
 
 .stage {
@@ -272,8 +275,11 @@ progress::-moz-progress-bar {
 }
 
 #screenNote {
-  flex: 1;
   white-space: normal;
+}
+
+#brightness {
+  flex: 1;
 }
 
 #screenNote.off {
@@ -299,6 +305,7 @@ progress::-moz-progress-bar {
 .viewport iframe {
   display: block;
   border: 0;
+  transform: scale(var(--scale));
   transform-origin: 0 0;
 }
 
@@ -378,15 +385,19 @@ progress::-moz-progress-bar {
   opacity: 0.45;
 }
 
+.dock {
+  grid-area: dock;
+}
+
+.dock h2 {
+  font-size: 13px;
+}
+
 .signals {
-  grid-area: signals;
   container-type: inline-size;
 }
 
-.dock {
-  flex: 1;
-}
-
+.signals,
 .details {
   display: flex;
   flex: 1;
@@ -428,8 +439,7 @@ progress::-moz-progress-bar {
 }
 
 /* The label changes with the state of the car: the row must not move. */
-.quickButtons [data-action='lock'],
-.quickButtons [data-action='door'] {
+.quickButtons [data-action='lock'] {
   min-width: 132px;
 }
 
@@ -455,35 +465,279 @@ progress::-moz-progress-bar {
   box-shadow: inset 0 -4px 0 var(--selected);
 }
 
-/* Head unit */
+/* The phone's screen: pale and flat, nothing like ours. */
 
-.headUnit {
-  flex: none;
+.projection {
+  --wallpaper: #b9c6d6;
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  width: 1920px;
+  height: 720px;
+  transform: scale(var(--scale));
+  transform-origin: 0 0;
+  outline: 2px solid var(--wallpaper);
+  background: var(--wallpaper);
+  color: #17212c;
+  font-size: 26px;
 }
 
-.headUnit dl {
+.projection[data-kind='androidAuto'] {
+  --wallpaper: #c9d3c4;
+}
+
+.projectionNote {
+  position: absolute;
+  top: 28px;
+  right: 40px;
+  left: 40px;
+  text-align: center;
+}
+
+.projection ul {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 2px 12px;
-  margin: 0;
-  padding: 4px 10px 10px;
+  grid-template-columns: repeat(4, 220px);
+  gap: 36px 60px;
 }
 
-.headUnit dt {
-  color: var(--muted);
+.projection li {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
 }
 
-.headUnit dd {
-  margin: 0;
+.projection li span {
+  display: grid;
+  place-content: center;
+  width: 132px;
+  height: 132px;
+  border-radius: 30px;
+  background: #5f7489;
+  color: #fff;
+  font-size: 64px;
+}
+
+.projection[data-kind='androidAuto'] li span {
+  border-radius: 50%;
+  background: #66785d;
+}
+
+.projection button {
+  height: 84px;
+  padding: 0 44px;
+  border-radius: 14px;
+  font-size: 30px;
+}
+
+/* What one tries by hand */
+
+.handy {
+  flex: none;
+  gap: 10px;
+  padding: 8px 10px 10px;
+}
+
+.handy section {
+  display: grid;
+  gap: 5px;
+}
+
+.handy h2 {
+  font-size: 13px;
+}
+
+.handy p {
   overflow-wrap: anywhere;
 }
 
-.headUnit .actions {
+.handy .row p {
+  flex: 1;
+}
+
+.handy .row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.choices {
   display: flex;
-  grid-column: 2;
   gap: 4px;
-  margin-bottom: 8px;
+}
+
+.choices button {
+  flex: 1 1 auto;
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.grid3 button {
+  padding: 0 4px;
+}
+
+.handy .busy {
+  border-color: var(--selected);
+  box-shadow: inset 0 -3px 0 var(--selected);
+}
+
+/* The wheel of the E90: volume, voice and phone on the left, tracks on the right. The two blank keys are the car's own. */
+.wheel {
+  position: relative;
+  overflow: hidden;
+  width: 356px;
+  height: 118px;
+}
+
+.wheel > svg {
+  position: absolute;
+  inset: 0;
+}
+
+.rim {
+  fill: none;
+  stroke: #33373b;
+  stroke-width: 26;
+}
+
+.spokes {
+  fill: #a4aaaf;
+}
+
+.hub {
+  fill: #3b4044;
+}
+
+.badge {
+  fill: none;
+  stroke: #7c848a;
+  stroke-width: 2;
+}
+
+.plate {
+  fill: #1f2225;
+}
+
+.blank {
+  fill: #2c3034;
+}
+
+.wheel button {
+  position: absolute;
+  width: 31px;
+  height: 31px;
+  padding: 0;
+  border-color: #51585e;
+  background: #353a3e;
+}
+
+.wheel button svg {
+  display: block;
+  width: 18px;
+  margin: auto;
+  fill: none;
+  stroke: #f0f2f3;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.wheel button:hover:enabled {
+  border-color: #aab1b7;
+}
+
+.wheel button.held,
+.console button.held {
+  border-color: var(--selected);
+  background: var(--selected);
+}
+
+.wheel:disabled button {
+  opacity: 1;
+}
+
+.wheel:disabled button svg {
+  opacity: 0.35;
+}
+
+[data-wheel='volumeUp'] {
+  top: 31px;
+  left: 43px;
+}
+
+[data-wheel='volumeDown'] {
+  top: 66px;
+  left: 39px;
+}
+
+[data-wheel='voice'] {
+  top: 31px;
+  left: 77px;
+}
+
+[data-wheel='phone'] {
+  top: 66px;
+  left: 74px;
+}
+
+[data-wheel='next'] {
+  top: 31px;
+  left: 283px;
+}
+
+[data-wheel='previous'] {
+  top: 66px;
+  left: 287px;
+}
+
+.console {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+  padding: 4px;
+  border-radius: 5px;
+  background: #1f2225;
+}
+
+.console button {
+  position: relative;
+  height: 34px;
+  border-color: #51585e;
+  background: #353a3e;
+  color: #f0f2f3;
+  font-size: 14px;
+}
+
+.console button:has(small) {
+  padding-bottom: 9px;
+}
+
+.console button:hover {
+  border-color: #aab1b7;
+}
+
+.console small {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  color: #a4aaaf;
+  font-size: 9px;
+}
+
+.journal {
+  flex: 1;
+  min-height: 150px;
+}
+
+.journal .log {
+  padding: 0 10px;
 }
 
 .tools {
@@ -670,6 +924,12 @@ progress::-moz-progress-bar {
 
 /* Scenarios */
 
+#scenarios {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+  align-content: start;
+}
+
 .scenario {
   display: grid;
   grid-template-columns: 1fr auto 70px;
@@ -697,7 +957,7 @@ progress::-moz-progress-bar {
 .commands {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: 300px minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -725,15 +985,9 @@ progress::-moz-progress-bar {
   color: var(--selected);
 }
 
-.commandSide {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  padding: 4px 10px 0;
-}
-
 #commandForms {
+  max-width: 480px;
+  padding: 4px 10px 0;
   --tp-blade-value-width: clamp(105px, 8.5vw, 160px);
 }
 
@@ -784,6 +1038,10 @@ progress::-moz-progress-bar {
   padding: 0 10px 10px;
 }
 
+#linkControls {
+  max-width: 480px;
+}
+
 #cutChoice {
   min-width: 0;
   max-width: 260px;
@@ -805,16 +1063,18 @@ progress::-moz-progress-bar {
   padding: 0 10px 8px;
 }
 
+#systems {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  align-content: start;
+}
+
 #systems section {
   padding: 0 10px 12px;
 }
 
 #systems h3 {
-  position: sticky;
-  top: 0;
-  z-index: 2;
   padding: 6px 0;
-  background: var(--panel);
 }
 
 @media (max-width: 1640px) {
@@ -823,8 +1083,7 @@ progress::-moz-progress-bar {
     font-size: 13px;
   }
 
-  .quickButtons [data-action='lock'],
-  .quickButtons [data-action='door'] {
+  .quickButtons [data-action='lock'] {
     min-width: 116px;
   }
 
@@ -841,20 +1100,25 @@ progress::-moz-progress-bar {
   }
 }
 
-/* Half a window: the screen keeps the full width, the simulator goes below. */
+/* Half a window: the screen keeps the full width, the rest goes below. */
 @media (max-width: 1240px) {
   .bench {
-    grid-template-rows: max-content max-content 320px minmax(220px, 1fr);
-    grid-template-areas: 'stage' 'quick' 'side' 'signals';
+    grid-template-rows: none;
+    grid-template-areas: 'stage' 'quick' 'side' 'dock';
     grid-template-columns: minmax(0, 1fr);
+    height: auto;
   }
 
   .side {
     flex-direction: row;
   }
 
-  .headUnit {
+  .handy {
     width: 380px;
+  }
+
+  .dock {
+    height: 480px;
   }
 
   .playing progress {

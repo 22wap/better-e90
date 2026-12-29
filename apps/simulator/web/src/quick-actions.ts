@@ -2,11 +2,23 @@ import type { AnyValue, SignalValues } from '@e90/protocol'
 import type { Send } from './connection'
 import { byId, press, setText } from './dom'
 import { formatNumber } from './format'
+import type { Spot } from './places'
 
-type Car = { signals: SignalValues; inputs: Record<string, AnyValue>; pace: number; scenario: string | null }
+type Car = { time: number; signals: SignalValues; inputs: Record<string, AnyValue>; pace: number; scenario: string | null }
 type Step = (car: Car) => boolean
+type Action = (element: HTMLElement) => Promise<void> | void
 
-const PATIENCE_MS = 30_000
+/** Simulated seconds. */
+const PATIENCE = 30
+/** A traffic jam, over and over: km/h, then seconds at that speed. */
+const JAM = [
+  { speed: 15, seconds: 5 },
+  { speed: 0, seconds: 6 },
+  { speed: 8, seconds: 3 },
+  { speed: 0, seconds: 4 },
+  { speed: 12, seconds: 9 },
+  { speed: 0, seconds: 10 },
+]
 
 const isOn = ({ signals }: Car) =>
   signals['power.terminal'] === 'on' && (signals['engine.state'] === 'running' || signals['engine.stopStartActive'])
@@ -44,7 +56,8 @@ export function quickActions(send: Send) {
   let run = 0
   let doing = ''
   let failure = ''
-  let waiting: { done: Step; resolve(): void; reject(error: Error): void } | null = null
+  let busy: HTMLElement | null = null
+  let waiting: { done: Step; deadline: number; resolve(): void; reject(error: Error): void } | null = null
 
   const input = (values: Record<string, AnyValue>) => {
     for (const [path, value] of Object.entries(values)) send({ type: 'input', path, value })
@@ -54,13 +67,13 @@ export function quickActions(send: Send) {
     new Promise<void>((resolve, reject) => {
       if (done(car!)) return resolve()
       doing = what
-      const timer = setTimeout(() => waiting?.reject(new Error(`${what} : la voiture n’y arrive pas`)), PATIENCE_MS)
-      waiting = {
-        done,
-        resolve: () => (clearTimeout(timer), resolve()),
-        reject: error => (clearTimeout(timer), reject(error)),
-      }
+      waiting = { done, deadline: car!.time + PATIENCE, resolve, reject }
     })
+
+  const pause = (what: string, seconds: number) => {
+    const end = car!.time + seconds
+    return until(what, ({ time }) => time >= end)
+  }
 
   const cancel = () => {
     run++
@@ -68,7 +81,8 @@ export function quickActions(send: Send) {
     waiting = null
     doing = ''
     failure = ''
-    for (const element of buttons) element.classList.remove('busy')
+    busy?.classList.remove('busy')
+    busy = null
   }
 
   /** The car ignores its remote while a key is in the slot. */
@@ -115,18 +129,38 @@ export function quickActions(send: Send) {
       'drive.autopilot': true,
     })
 
-  const drive = async (speed: number) => {
-    input({
-      'body.doorFrontLeft': false,
-      'body.doorFrontRight': false,
-      'body.doorRearLeft': false,
-      'body.doorRearRight': false,
-      'body.boot': false,
-      'body.bonnet': false,
-    })
+  /** Everything shut and the engine running. A car already rolling keeps what was opened on purpose. */
+  const getReady = async () => {
+    if (isStanding(car!)) {
+      input({
+        'body.doorFrontLeft': false,
+        'body.doorFrontRight': false,
+        'body.doorRearLeft': false,
+        'body.doorRearRight': false,
+        'body.boot': false,
+        'body.bonnet': false,
+      })
+    }
     await startEngine()
+  }
+
+  const drive = async (speed: number) => {
+    await getReady()
     handOver(speed)
     await until('Départ', now => !isStanding(now))
+  }
+
+  /** Never ends by itself: the next action takes over. */
+  const crawl = async () => {
+    await getReady()
+    for (;;) {
+      for (const { speed, seconds } of JAM) {
+        const what = speed ? `Bouchon, on avance à ${speed} km/h` : 'Bouchon, on s’arrête'
+        handOver(speed)
+        await until(what, now => (speed ? now.signals['drive.speed'] >= speed - 2 : isStanding(now)))
+        await pause(what, seconds)
+      }
+    }
   }
 
   const stop = async () => {
@@ -144,23 +178,23 @@ export function quickActions(send: Send) {
     await until('Arrêt du moteur', now => now.signals['engine.state'] === 'stopped' && !now.signals['engine.stopStartActive'])
   }
 
-  const door = async () => {
-    const open = !car!.inputs['body.doorFrontLeft']
-    // Forcing a door from outside would set the alarm off.
-    if (open && car!.signals['body.lock'] === 'secured') await unlock()
-    input({ 'body.doorFrontLeft': open })
+  const park = async () => {
+    await switchOff('out')
+    input({ 'body.beltDriver': false })
   }
 
-  const actions: Record<string, (element: HTMLElement) => Promise<void> | void> = {
+  const moveTo = ({ road }: Spot) => {
+    const [longitude, latitude] = road[0]!
+    send({ type: 'headUnit', action: { do: 'moveTo', longitude, latitude, road } })
+  }
+
+  const actions: Record<string, Action> = {
     lock: () => (isUnlocked(car!) ? lock() : unlock()),
     engine: () => (isOn(car!) ? switchOff('accessory') : startEngine()),
     drive: ({ dataset }) => drive(Number(dataset.speed)),
+    traffic: crawl,
     stop,
-    park: async () => {
-      await switchOff('out')
-      input({ 'body.beltDriver': false })
-    },
-    door,
+    park,
   }
   /** The weather changes without disturbing the driver. */
   const weather: Record<string, () => void> = {
@@ -170,13 +204,14 @@ export function quickActions(send: Send) {
       input(isNight(car!) ? { 'environment.brightness': 80, 'environment.sun': 40 } : { 'environment.brightness': 5, 'environment.sun': 0 }),
   }
 
-  async function start(element: HTMLElement, action: (element: HTMLElement) => Promise<void> | void) {
+  async function start(element: HTMLElement, action: Action) {
     cancel()
     const mine = run
     // A scenario would keep moving the same handles, and nothing ever happens while the time is paused.
     if (car!.scenario) send({ type: 'stop' })
     if (car!.pace === 0) send({ type: 'pace', factor: 1 })
-    element.classList.add('busy')
+    busy = element
+    busy.classList.add('busy')
     try {
       await action(element)
     } catch (error) {
@@ -184,6 +219,7 @@ export function quickActions(send: Send) {
     }
     if (mine !== run) return
     doing = ''
+    busy = null
     element.classList.remove('busy')
   }
 
@@ -196,14 +232,30 @@ export function quickActions(send: Send) {
   })
 
   return {
-    cancel,
+    /** Parked there, so that the next start is a new trip, or on its way at once. */
+    place(element: HTMLElement, spot: Spot) {
+      if (!car) return
+      void start(element, async () => {
+        if (spot.speed) {
+          moveTo(spot)
+          return drive(spot.speed)
+        }
+        input({ 'drive.autopilot': false, 'drive.throttle': 0, 'drive.brake': 100 })
+        await until('Freinage', isStanding)
+        input({ 'drive.targetSpeed': 0, 'drive.brake': 0 })
+        await park()
+        moveTo(spot)
+      })
+    },
     update(now: Car) {
-      if (now.scenario && car && now.scenario !== car.scenario) cancel()
+      // A scenario takes the car over, and a car that was reset has nothing left to finish.
+      if (car && (now.time < car.time || (now.scenario && now.scenario !== car.scenario))) cancel()
       car = now
-      if (waiting?.done(now)) {
-        const { resolve } = waiting
+      if (waiting && (waiting.done(now) || now.time > waiting.deadline)) {
+        const { done, resolve, reject } = waiting
         waiting = null
-        resolve()
+        if (done(now)) resolve()
+        else reject(new Error(`${doing} : la voiture n’y arrive pas`))
       }
       setText(status, failure || (doing ? `${doing}…` : describe(now)))
       status.classList.toggle('failed', !!failure)
@@ -211,8 +263,7 @@ export function quickActions(send: Send) {
       button('lock').disabled = !isStanding(now)
       setText(button('engine'), isOn(now) ? 'Couper le moteur' : 'Démarrer le moteur')
       press(button('engine'), isOn(now))
-      setText(button('door'), now.inputs['body.doorFrontLeft'] ? 'Fermer la porte' : 'Ouvrir la porte')
-      press(button('door'), !!now.inputs['body.doorFrontLeft'])
+      press(button('traffic'), button('traffic') === busy)
       press(button('rain'), isRaining(now))
       press(button('night'), isNight(now))
       for (const element of buttons) {

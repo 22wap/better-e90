@@ -2,10 +2,11 @@
 import { ChevronLeft, ChevronRight, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import type { ReadingKey } from '../../../car'
+import { useStage } from '../../../stage/stage'
 import BaseButton from '../../../ui/BaseButton.vue'
-import ScreenKeyboard from '../../map/ScreenKeyboard.vue'
+import ScreenKeyboard from '../../../ui/ScreenKeyboard.vue'
 import { COLUMNS, isFree, placeAt, ROWS, type Area } from '../grid'
-import { lastPage, titleOf, usePages, widgetRules, type Page, type Widget, type WidgetKind } from '../pages'
+import { titleOf, usePages, widgetRules, type Page, type Widget, type WidgetKind } from '../pages'
 import { shippedPages } from '../shipped'
 import ReadingPicker from './ReadingPicker.vue'
 import { widgetIcons } from './widget-icons'
@@ -18,6 +19,7 @@ const CELL = { width: 111, height: 104 }
 const NAME_LENGTH = 24
 
 const saved = usePages()
+const stage = useStage()
 /** Nothing changes for real before « Enregistrer ». */
 const draft = ref(JSON.parse(JSON.stringify(saved.value)) as Page[])
 const current = ref(props.page)
@@ -109,7 +111,7 @@ function reset() {
 }
 function save() {
   saved.value = draft.value
-  lastPage.value = current.value
+  stage.open('data', String(current.value))
   emit('close')
 }
 </script>

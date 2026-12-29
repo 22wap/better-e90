@@ -12,9 +12,11 @@ import { ref, watch } from 'vue'
 import { useMedia } from '../../device'
 import { useStage } from '../../stage/stage'
 import CoverArt from './CoverArt.vue'
+import { useCover } from './use-cover'
 
 const { media, playing, track, toggle, next } = useMedia()
 const { mode, open } = useStage()
+const cover = useCover()
 
 const resting = ref(false)
 watch(
@@ -36,7 +38,7 @@ watch(
   <Transition name="fade">
     <div v-if="media && !resting" class="now" :class="{ backed: mode !== 'showroom' }">
       <button type="button" class="open" aria-label="Ouvrir la musique" @click="open('media')">
-        <CoverArt :src="media.cover" class="cover" />
+        <CoverArt :src="cover" class="cover" />
         <span class="track">
           <Transition name="words">
             <span :key="track!" class="words">

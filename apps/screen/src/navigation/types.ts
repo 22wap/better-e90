@@ -48,9 +48,14 @@ export type Route = {
   /** Seconds. */
   duration: number
   steps: Step[]
+  /** In the order of the road. Empty when the engine does not tell them. */
+  speedLimits: SpeedLimit[]
 }
 
-/** Computes a road. The engine behind may be online now and on board later. */
+/** In km/h, from `Route.points[at]` to the next entry. null: OpenStreetMap does not know it. */
+export type SpeedLimit = { at: number; limit: number | null }
+
+/** Computes a road, on board or online. */
 export type RouteEngine = { route(from: Point, heading: number | null, to: Point, options: RouteOptions, signal: AbortSignal): Promise<Route> }
 export type RouteOptions = { avoidTolls: boolean; avoidMotorways: boolean }
 export type PlaceFinder = {
@@ -69,6 +74,8 @@ export type Progress = {
   nextDistance: number
   /** The one right after, when it follows closely. */
   then: Step | null
+  /** km/h on the road being driven, as known by OpenStreetMap: road works and variable signs are not there. */
+  speedLimit: number | null
 }
 
 /**
@@ -91,10 +98,13 @@ export type Navigation = {
   route: Readonly<Ref<Route | null>>
   progress: Readonly<Ref<Progress | null>>
   preview(place: Place): void
-  start(place: Place): void
+  /** `known`: the road there, when it was just computed with `roadTo`. */
+  start(place: Place, known?: Route): void
   retry(): void
   /** Ends the guidance or the preview. */
   stop(): void
+  /** The road from here, without showing it nor changing anything. */
+  roadTo(place: Place, signal: AbortSignal): Promise<Route>
   find: PlaceFinder['find']
   describe: PlaceFinder['describe']
 }

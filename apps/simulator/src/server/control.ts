@@ -22,10 +22,15 @@ export type HeadUnitAction =
   | { do: 'power'; on: boolean }
   /** `stop`: nothing left to play, the topic becomes null. */
   | { do: 'media'; press: 'play' | 'pause' | 'next' | 'previous' | 'stop' }
+  /** Without `which`, the usual phone comes back. `basic` has neither CarPlay nor Android Auto. */
+  | { do: 'phone'; event: 'connect'; which?: 'iphone' | 'android' | 'basic' }
   /** `ask`: an unknown phone asks to be paired. */
-  | { do: 'phone'; event: 'connect' | 'disconnect' | 'ask' }
+  | { do: 'phone'; event: 'disconnect' | 'ask' }
+  /** From the head unit's own app, not from the screen. */
+  | { do: 'projection'; open: boolean }
   | { do: 'satellites'; visible: boolean }
-  | { do: 'moveTo'; longitude: number; latitude: number }
+  /** `road`: driven from there on, starting at that very place. */
+  | { do: 'moveTo'; longitude: number; latitude: number; road?: [number, number][] }
 
 export type SimulatorMessage =
   | {

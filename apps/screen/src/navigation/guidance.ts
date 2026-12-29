@@ -63,6 +63,9 @@ export function createGuidance({ engine, finder, position, options, followRoute,
     status.value = 'idle'
   }
 
+  const roadFrom = (here: Position, place: Place, signal: AbortSignal) =>
+    engine.route([here.longitude, here.latitude], here.heading, [place.longitude, place.latitude], options(), signal)
+
   /** `quietly`: a new attempt after a failure, that the driver did not ask for. */
   async function compute(quietly = false) {
     const place = destination.value ?? previewed.value
@@ -76,7 +79,7 @@ export function createGuidance({ engine, finder, position, options, followRoute,
     requestedAt = now()
     retryAt = Infinity
     try {
-      const found = await engine.route([here.longitude, here.latitude], here.heading, [place.longitude, place.latitude], options(), signal)
+      const found = await roadFrom(here, place, signal)
       if (signal.aborted) return
       request = null
       retryDelay = FIRST_RETRY_MS
@@ -169,19 +172,24 @@ export function createGuidance({ engine, finder, position, options, followRoute,
       previewed.value = place
       void compute()
     },
-    start(place) {
-      const known = previewed.value && samePlace(previewed.value, place) ? status.value : null
-      if (!known) stop()
+    start(place, known) {
+      const looked = !known && previewed.value && samePlace(previewed.value, place) ? status.value : null
+      if (!looked) stop()
       previewed.value = null
       destination.value = place
       seenAt = now()
       trip.save({ place, seenAt })
       started(place)
-      if (known === 'ready') follow(route.value!)
-      else if (known !== 'computing') void compute()
+      if (known) route.value = known
+      if (route.value) follow(route.value)
+      else if (looked !== 'computing') void compute()
     },
     retry: () => void compute(),
     stop,
+    roadTo: async (place, signal) => {
+      if (!position.value) throw new Error('No position yet')
+      return roadFrom(position.value, place, signal)
+    },
     find: finder.find,
     describe: finder.describe,
   }

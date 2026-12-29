@@ -8,6 +8,7 @@ export type DeviceState = {
   position: Position | null
   media: Media | null
   bluetooth: Bluetooth | null
+  projection: Projection | null
   wifi: Wifi | null
   display: Display | null
   system: System | null
@@ -54,6 +55,13 @@ export type Bluetooth = {
   pairing: { id: string; name: string; code: string } | null
 }
 
+/** The phone's own screen, drawn over everything by an app of the head unit. */
+export type Projection = {
+  /** What the connected phone can do, null when it can do neither. */
+  available: 'carplay' | 'androidAuto' | null
+  open: boolean
+}
+
 export type Wifi = {
   enabled: boolean
   searching: boolean
@@ -80,6 +88,8 @@ export type DeviceCommands = {
   'bluetooth.connect': { id: string }
   'bluetooth.disconnect': { id: string }
   'bluetooth.forget': { id: string }
+  'projection.open': Record<string, never>
+  'projection.close': Record<string, never>
   'wifi.setEnabled': { enabled: boolean }
   'wifi.search': Record<string, never>
   'wifi.connect': { name: string; password?: string }

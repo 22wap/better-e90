@@ -1,26 +1,15 @@
 <script setup lang="ts">
-import { ArrowLeft, Check, SlidersHorizontal } from 'lucide-vue-next'
+import { ArrowLeft, SlidersHorizontal } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
-import { usePreferences, type ButtonAction } from '../../../preferences/preferences'
+import { usePreferences } from '../../../preferences/preferences'
 import BaseButton from '../../../ui/BaseButton.vue'
-import { buttonActions } from '../button-actions'
 import { paintName, paints, toHex, toHsl, type Hsl } from '../colour'
 import SettingGroup from '../controls/SettingGroup.vue'
-import SettingRow from '../controls/SettingRow.vue'
 import SliderField from '../controls/SliderField.vue'
 import ToggleRow from '../controls/ToggleRow.vue'
 import TwoColumns from '../controls/TwoColumns.vue'
 
-const buttons = [1, 2, 3, 4, 6] as const
 const preferences = usePreferences()
-
-/** The button whose action is being chosen. */
-const edited = ref<(typeof buttons)[number] | null>(null)
-
-function assign(action: ButtonAction) {
-  if (edited.value) preferences.consoleButtons[edited.value] = action
-  edited.value = null
-}
 
 /** The colour being mixed by hand. Kept apart from the saved one: a grey has no hue to remember. */
 const mixed = ref<Hsl | null>(null)
@@ -72,78 +61,47 @@ const tracks = computed(() => {
           @update:model-value="lightness => mix({ lightness })"
         />
       </SettingGroup>
-      <template v-else>
-        <SettingGroup title="Couleur de la voiture">
-          <template #aside
-            ><span class="paint-name">{{ paintName(preferences.carColour) }}</span></template
-          >
-          <div class="paints">
-            <button
-              v-for="{ name, code, colour } in paints"
-              :key="code"
-              type="button"
-              :aria-label="`${name}, code ${code}`"
-              :aria-pressed="colour === preferences.carColour"
-              :class="{ chosen: colour === preferences.carColour }"
-              @click="preferences.carColour = colour"
-            >
-              <span class="paint" :style="{ background: colour }" />
-            </button>
-            <button
-              type="button"
-              aria-label="Couleur libre"
-              :class="{ chosen: paintName(preferences.carColour) === 'Couleur libre' }"
-              @click="mixed = toHsl(preferences.carColour)"
-            >
-              <span class="paint free"><SlidersHorizontal :size="30" :stroke-width="1.75" aria-hidden="true" /></span>
-            </button>
-          </div>
-        </SettingGroup>
-        <SettingGroup title="Notifications">
-          <ToggleRow
-            label="Ouvrants"
-            detail="Porte, coffre ou vitre restés ouverts"
-            :on="preferences.notifyOpenings"
-            :set="on => void (preferences.notifyOpenings = on)"
-          />
-          <ToggleRow
-            label="Alertes de la voiture"
-            detail="Les messages du compteur"
-            :on="preferences.notifyAlerts"
-            :set="on => void (preferences.notifyAlerts = on)"
-          />
-        </SettingGroup>
-      </template>
-    </template>
-    <template #right>
-      <SettingGroup v-if="edited" :title="`Bouton ${edited}`">
-        <template #aside><BaseButton :icon="ArrowLeft" label="Tous les boutons" quiet @click="edited = null" /></template>
-        <div class="actions">
+      <SettingGroup v-else title="Couleur de la voiture">
+        <template #aside
+          ><span class="paint-name">{{ paintName(preferences.carColour) }}</span></template
+        >
+        <div class="paints">
           <button
-            v-for="({ label, icon }, action) in buttonActions"
-            :key="action"
+            v-for="{ name, code, colour } in paints"
+            :key="code"
             type="button"
-            :aria-pressed="preferences.consoleButtons[edited] === action"
-            :class="{ chosen: preferences.consoleButtons[edited] === action }"
-            @click="assign(action)"
+            :aria-label="`${name}, code ${code}`"
+            :aria-pressed="colour === preferences.carColour"
+            :class="{ chosen: colour === preferences.carColour }"
+            @click="preferences.carColour = colour"
           >
-            <component :is="icon" :size="32" :stroke-width="1.75" aria-hidden="true" />
-            <span>{{ label }}</span>
-            <Check v-if="preferences.consoleButtons[edited] === action" class="check" :size="28" :stroke-width="1.75" aria-hidden="true" />
+            <span class="paint" :style="{ background: colour }" />
+          </button>
+          <button
+            type="button"
+            aria-label="Couleur libre"
+            :class="{ chosen: paintName(preferences.carColour) === 'Couleur libre' }"
+            @click="mixed = toHsl(preferences.carColour)"
+          >
+            <span class="paint free"><SlidersHorizontal :size="30" :stroke-width="1.75" aria-hidden="true" /></span>
           </button>
         </div>
       </SettingGroup>
-      <SettingGroup v-else title="Boutons de la console">
-        <SettingRow
-          v-for="button in buttons"
-          :key="button"
-          :label="buttonActions[preferences.consoleButtons[button]].label"
-          :detail="button === 1 ? 'Bouton 1, appui long : éteint l’écran' : `Bouton ${button}`"
-          :icon="buttonActions[preferences.consoleButtons[button]].icon"
-        >
-          <BaseButton label="Changer" :aria-label="`Changer le bouton ${button}`" @click="edited = button" />
-        </SettingRow>
-        <p class="note">Le bouton 5 reste celui du stop-start.</p>
+    </template>
+    <template #right>
+      <SettingGroup title="Notifications">
+        <ToggleRow
+          label="Ouvrants"
+          detail="Porte, coffre ou vitre restés ouverts"
+          :on="preferences.notifyOpenings"
+          :set="on => void (preferences.notifyOpenings = on)"
+        />
+        <ToggleRow
+          label="Alertes de la voiture"
+          detail="Les messages du compteur"
+          :on="preferences.notifyAlerts"
+          :set="on => void (preferences.notifyAlerts = on)"
+        />
       </SettingGroup>
     </template>
   </TwoColumns>
@@ -184,25 +142,5 @@ const tracks = computed(() => {
   margin-bottom: var(--space-3);
   border-radius: var(--radius);
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
-}
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: var(--space-3);
-}
-.actions button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 92px;
-  padding: 0;
-  border-top: 1px solid var(--line);
-  font-weight: 500;
-}
-.actions .chosen {
-  color: var(--amber);
-}
-.check {
-  margin-left: auto;
 }
 </style>

@@ -15,6 +15,9 @@ const BATTERY_SECONDS = 240
 /** Paired once, left at home: connecting to it fails. */
 const ABSENT = 'headphones'
 
+/** One phone of each sort, for the panel to choose from. */
+const phones = { iphone: 'iphone-arthur', android: 'galaxy-nicolas', basic: 'nokia-225' } as const
+
 const pairingCode = () => String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0')
 
 export class BluetoothAdapter {
@@ -23,7 +26,7 @@ export class BluetoothAdapter {
     visible: false,
     searching: false,
     devices: [
-      { id: 'iphone-arthur', name: 'iPhone d’Arthur', kind: 'phone', connected: true, battery: 78 },
+      { id: phones.iphone, name: 'iPhone d’Arthur', kind: 'phone', connected: true, battery: 78 },
       { id: ABSENT, name: 'Casque WH-1000XM5', kind: 'audio', connected: false, battery: null },
     ],
     found: [],
@@ -33,9 +36,10 @@ export class BluetoothAdapter {
   private around: Neighbour[] = [
     { id: 'pixel-camille', name: 'Pixel 9 de Camille', kind: 'phone', battery: 54 },
     { id: 'jbl-go', name: 'JBL Go 4', kind: 'audio', battery: 88 },
-    { id: 'galaxy-nicolas', name: 'Galaxy S24 de Nicolas', kind: 'phone', battery: 31 },
+    { id: phones.android, name: 'Galaxy S24 de Nicolas', kind: 'phone', battery: 31 },
+    { id: phones.basic, name: 'Nokia 225', kind: 'phone', battery: 92 },
   ]
-  private lastPhone = 'iphone-arthur'
+  private lastPhone: string = phones.iphone
   private searchLeft = 0
   private visibleLeft = 0
   private pairingLeft = 0
@@ -111,14 +115,12 @@ export class BluetoothAdapter {
   }
 
   answerPairing(accept: boolean) {
-    const { pairing, devices, found } = this.current
+    const { pairing } = this.current
     if (!pairing) return 'Aucune demande en cours'
     this.pairingLeft = 0
     this.update({ pairing: null })
     if (!accept) return
-    const device = this.around.find(({ id }) => id === pairing.id)!
-    this.around = this.around.filter(({ id }) => id !== pairing.id)
-    this.update({ devices: [...devices, { ...device, connected: false }], found: found.filter(({ id }) => id !== pairing.id) })
+    this.admit(pairing.id)
     this.connect(pairing.id)
   }
 
@@ -151,13 +153,35 @@ export class BluetoothAdapter {
   /** The usual phone comes back within reach. */
   connectPhone() {
     if (!this.current.enabled) return 'Bluetooth désactivé'
-    const phones = this.current.devices.filter(({ kind }) => kind === 'phone')
-    const phone = phones.find(({ id }) => id === this.lastPhone) ?? phones[0]
+    const paired = this.current.devices.filter(({ kind }) => kind === 'phone')
+    const phone = paired.find(({ id }) => id === this.lastPhone) ?? paired[0]
     return phone ? this.connect(phone.id) : 'Aucun téléphone associé'
   }
 
+  /** This very phone takes over, switched on and paired beforehand if need be. */
+  bringPhone(which: keyof typeof phones) {
+    const id = phones[which]
+    this.setEnabled(true)
+    this.admit(id)
+    return this.connect(id)
+  }
+
   disconnectPhone() {
+    this.reconnectLeft = 0
     if (this.phone) this.disconnect(this.phone.id)
+  }
+
+  /** From the neighbourhood to the paired devices. */
+  private admit(id: string) {
+    const device = this.around.find(device => device.id === id)
+    if (!device) return
+    this.around = this.around.filter(other => other !== device)
+    const { pairing, devices, found } = this.current
+    this.update({
+      pairing: pairing?.id === id ? null : pairing,
+      devices: [...devices, { ...device, connected: false }],
+      found: found.filter(other => other.id !== id),
+    })
   }
 
   private startPairing({ id, name }: { id: string; name: string }) {

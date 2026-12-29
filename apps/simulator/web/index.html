@@ -35,13 +35,20 @@
         <div class="caption">
           <h2>Écran de la voiture</h2>
           <span id="screenNote">1920 × 720 · tactile, cliquez dedans</span>
+          <output id="brightness"></output>
+          <a id="microphone" hidden title="À cette adresse, le navigateur refuse le micro à l’assistant vocal">Micro : passer par localhost</a>
           <output id="zoom" title="Échelle de l’écran"></output>
           <button id="real" type="button" aria-pressed="false">1:1</button>
           <button id="reload" type="button" title="Recharger l’écran">Recharger</button>
           <a id="alone" target="_blank" rel="noopener">Ouvrir seul</a>
         </div>
         <div class="viewport">
-          <iframe id="screen" title="Écran de la voiture" width="1920" height="720" allow="autoplay; fullscreen"></iframe>
+          <iframe id="screen" title="Écran de la voiture" width="1920" height="720" allow="microphone; autoplay; fullscreen"></iframe>
+          <div id="projection" class="projection" hidden>
+            <p class="projectionNote"><span id="projectionName"></span> imité par le banc. Dans la voiture : l’écran du téléphone.</p>
+            <ul id="projectionApps"></ul>
+            <button id="projectionClose" type="button">Retour à la voiture</button>
+          </div>
           <p id="absent"></p>
           <button id="screenPower" class="screenPower live" type="button" aria-label="Allumer ou éteindre l’écran">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.4 6.4a8 8 0 1 0 11.2 0" /></svg>
@@ -64,101 +71,154 @@
             <button type="button" data-action="drive" data-speed="90">90</button>
             <button type="button" data-action="drive" data-speed="130">130</button>
           </div>
+          <button type="button" data-action="traffic" title="0 à 15 km/h, sans fin : la voiture et la carte se relaient">Bouchon</button>
           <button type="button" data-action="stop">S’arrêter</button>
           <button type="button" data-action="park">Se garer</button>
-          <button type="button" data-action="door">Ouvrir la porte</button>
           <button type="button" data-action="rain">Pluie</button>
           <button type="button" data-action="night">Nuit</button>
         </div>
       </section>
 
-      <section class="panel signals live" aria-labelledby="signalsTitle">
-        <h2 id="signalsTitle">Ce que la voiture envoie à l’écran</h2>
+      <section class="panel dock live" aria-labelledby="dockTitle">
         <div class="tools">
-          <input id="filter" type="search" placeholder="Filtrer : nom, clé, trame…" aria-label="Filtrer les valeurs" spellcheck="false" />
-          <select id="domain" aria-label="Domaine"></select>
-          <label><input id="onlyForced" type="checkbox" /> Forcés seulement</label>
-          <output id="count" class="muted"></output>
-          <button id="releaseAll" type="button" class="faked" hidden></button>
+          <h2 id="dockTitle">Aller plus loin</h2>
+          <div id="dockTabs" class="segmented wrap" role="group" aria-label="Volet">
+            <button type="button" data-tab="sent">Ce que la voiture envoie</button>
+            <button type="button" data-tab="scenarios">Scénarios</button>
+            <button type="button" data-tab="details">Réglages détaillés</button>
+            <button type="button" data-tab="commands">Commandes à la voiture</button>
+            <button type="button" data-tab="link">Pannes de liaison</button>
+          </div>
         </div>
-        <div class="scroll">
-          <table id="signals">
-            <colgroup>
-              <col class="label" />
-              <col class="key" />
-              <col class="value" />
-              <col class="source" />
-              <col class="confidence" />
-              <col class="actions" />
-            </colgroup>
-          </table>
+        <div id="sent" class="signals">
+          <div class="tools">
+            <input id="filter" type="search" placeholder="Filtrer : nom, clé, trame…" aria-label="Filtrer les valeurs" spellcheck="false" />
+            <select id="domain" aria-label="Domaine"></select>
+            <label><input id="onlyForced" type="checkbox" /> Forcés seulement</label>
+            <output id="count" class="muted"></output>
+            <button id="releaseAll" type="button" class="faked" hidden></button>
+          </div>
+          <div class="scroll">
+            <table id="signals">
+              <colgroup>
+                <col class="label" />
+                <col class="key" />
+                <col class="value" />
+                <col class="source" />
+                <col class="confidence" />
+                <col class="actions" />
+              </colgroup>
+            </table>
+          </div>
+        </div>
+        <div id="scenarios" class="scroll"></div>
+        <div id="details" class="details">
+          <div class="tools">
+            <button id="keyboard" type="button" aria-pressed="false" disabled>Conduire au clavier</button>
+            <span id="keyboardHint" class="muted">↑ gaz, ↓ frein, ← → volant</span>
+          </div>
+          <div id="systemTabs" class="segmented wrap" role="group" aria-label="Système"></div>
+          <div id="systems" class="scroll"></div>
+        </div>
+        <div id="commands" class="commands">
+          <div id="commandList" class="commandList" role="group" aria-label="Commande à envoyer"></div>
+          <div id="commandForms"></div>
+        </div>
+        <div id="link" class="scroll link">
+          <div id="linkControls"></div>
+          <h3>Signaux coupés</h3>
+          <p class="muted">La voiture ne les donne plus : l’écran reçoit « rien » à la place de leur valeur.</p>
+          <div class="row">
+            <select id="cutChoice" aria-label="Signal à couper"></select>
+            <button id="restoreAll" type="button" hidden>Tout rétablir</button>
+          </div>
+          <ul id="cut" class="cut"></ul>
         </div>
       </section>
 
       <div class="side">
-        <section class="panel headUnit live" aria-labelledby="headUnitTitle">
-          <h2 id="headUnitTitle">Poste Android</h2>
-          <dl>
-            <dt>Musique</dt>
-            <dd id="music"></dd>
-            <dd class="actions">
+        <div class="panel handy live">
+          <section aria-labelledby="buttonsTitle">
+            <div class="row">
+              <h2 id="buttonsTitle">Volant et console</h2>
+              <span id="wheelAsleep" class="muted">La voiture dort : le volant se tait</span>
+            </div>
+            <fieldset id="wheel" class="wheel" aria-label="Boutons du volant">
+              <svg viewBox="0 0 356 118" aria-hidden="true">
+                <path class="rim" d="M22 118C10 40 88 -34 178 -34S346 40 334 118" />
+                <path class="spokes" d="M36 38L64 18H292L320 38L330 108H26z" />
+                <path class="hub" d="M118 14Q178 -2 238 14Q250 70 232 118H124Q106 70 118 14z" />
+                <circle class="badge" cx="178" cy="60" r="19" />
+                <path class="plate" d="M41 26H112L109 102H34z" />
+                <path class="plate" d="M315 26H244L247 102H322z" />
+                <path class="blank" d="M248 31h31v31h-31zM251 66h31v31h-31z" />
+              </svg>
+              <button type="button" data-wheel="volumeUp" aria-label="Volume +" title="Volume + (la voiture s’en occupe seule)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></button>
+              <button type="button" data-wheel="volumeDown" aria-label="Volume −" title="Volume − (la voiture s’en occupe seule)"><svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg></button>
+              <button type="button" data-wheel="voice" aria-label="Voix" title="Voix"><svg viewBox="0 0 24 24"><path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3" /></svg></button>
+              <button type="button" data-wheel="phone" aria-label="Téléphone" title="Téléphone"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A15 15 0 0 1 4 5a1 1 0 0 1 1-1z" /></svg></button>
+              <button type="button" data-wheel="next" aria-label="Suivant" title="Suivant"><svg viewBox="0 0 24 24"><path d="M12 4l8 9h-4.5v6h-7v-6H4z" /></svg></button>
+              <button type="button" data-wheel="previous" aria-label="Précédent" title="Précédent"><svg viewBox="0 0 24 24"><path d="M12 20l8-9h-4.5V5h-7v6H4z" /></svg></button>
+            </fieldset>
+            <div id="console" class="console" role="group" aria-label="Boutons de la console">
+              <button type="button" data-console="1" title="Un appui long éteint l’écran">1</button>
+              <button type="button" data-console="2">2</button>
+              <button type="button" data-console="3">3</button>
+              <button type="button" data-console="4">4</button>
+              <button type="button" data-console="5" title="Le stop-start d’origine : l’écran le laisse à la voiture">5<small>A OFF</small></button>
+              <button type="button" data-console="6">6</button>
+            </div>
+          </section>
+
+          <section aria-labelledby="telltalesTitle">
+            <h2 id="telltalesTitle">Voyants</h2>
+            <div id="telltales" class="grid3"></div>
+          </section>
+
+          <section aria-labelledby="phoneTitle">
+            <h2 id="phoneTitle">Téléphone</h2>
+            <div id="phones" class="choices" role="group" aria-label="Téléphone connecté">
+              <button type="button" data-phone="iphone">iPhone</button>
+              <button type="button" data-phone="android">Android</button>
+              <button type="button" data-phone="basic" title="Ni CarPlay ni Android Auto, musique seulement">Simple</button>
+              <button type="button" data-phone="none">Aucun</button>
+            </div>
+            <p id="phone"></p>
+            <div class="choices">
+              <button id="phoneProject" type="button" aria-pressed="false"></button>
+              <button id="phoneAsk" type="button" title="Un téléphone inconnu demande à s’associer">Nouveau téléphone</button>
+            </div>
+          </section>
+
+          <section aria-labelledby="musicTitle">
+            <h2 id="musicTitle">Musique</h2>
+            <p id="music"></p>
+            <div class="choices">
+              <button id="musicPrevious" type="button">Précédent</button>
               <button id="musicPlay" type="button">Lire</button>
               <button id="musicNext" type="button">Suivant</button>
               <button id="musicStop" type="button">Aucune</button>
-            </dd>
-            <dt>Téléphone</dt>
-            <dd id="phone"></dd>
-            <dd class="actions">
-              <button id="phoneConnect" type="button">Connecter</button>
-              <button id="phoneAsk" type="button" title="Un téléphone inconnu demande à s’associer">Nouveau téléphone</button>
-            </dd>
-            <dt>Position</dt>
-            <dd id="position"></dd>
-            <dd class="actions">
-              <button id="satellites" type="button" aria-pressed="false" title="Plus de satellites">Tunnel</button>
-            </dd>
-            <dt>Luminosité</dt>
-            <dd id="brightness"></dd>
-          </dl>
-        </section>
+            </div>
+          </section>
 
-        <section class="panel dock live" aria-labelledby="dockTitle">
-          <h2 id="dockTitle">Mettre l’écran à l’épreuve</h2>
-          <div class="tools">
-            <div id="dockTabs" class="segmented wrap" role="group" aria-label="Volet">
-              <button type="button" data-tab="scenarios">Scénarios</button>
-              <button type="button" data-tab="details">Réglages détaillés</button>
-              <button type="button" data-tab="commands">Demandes de l’écran</button>
-              <button type="button" data-tab="link">Pannes de liaison</button>
-            </div>
-          </div>
-          <div id="scenarios" class="scroll"></div>
-          <div id="details" class="details">
-            <div class="tools">
-              <button id="keyboard" type="button" aria-pressed="false" disabled>Conduire au clavier</button>
-              <span id="keyboardHint" class="muted">↑ gaz, ↓ frein, ← → volant</span>
-            </div>
-            <div id="systemTabs" class="segmented wrap" role="group" aria-label="Système"></div>
-            <div id="systems" class="scroll"></div>
-          </div>
-          <div id="commands" class="commands">
-            <div id="commandList" class="commandList" role="group" aria-label="Commande à envoyer"></div>
-            <div class="commandSide">
-              <div id="commandForms"></div>
-              <h3>Journal</h3>
-              <ol id="log" class="log scroll"></ol>
-            </div>
-          </div>
-          <div id="link" class="scroll link">
-            <div id="linkControls"></div>
-            <h3>Signaux coupés</h3>
-            <p class="muted">La voiture ne les donne plus : l’écran reçoit « rien » à la place de leur valeur.</p>
+          <section aria-labelledby="placesTitle">
+            <h2 id="placesTitle">Lieux</h2>
+            <div id="spots" class="grid3"></div>
+            <form id="addressForm" class="row">
+              <input id="address" name="address" type="search" placeholder="Adresse, ou latitude ; longitude" aria-label="Autre lieu" />
+              <button id="addressGo">Y aller</button>
+            </form>
+            <p id="placeStatus" class="muted">Maison et Travail : adresses à donner d’abord à l’écran.</p>
             <div class="row">
-              <select id="cutChoice" aria-label="Signal à couper"></select>
-              <button id="restoreAll" type="button" hidden>Tout rétablir</button>
+              <p id="position"></p>
+              <button id="satellites" type="button" aria-pressed="false" title="Plus de satellites">Tunnel</button>
             </div>
-            <ul id="cut" class="cut"></ul>
-          </div>
+          </section>
+        </div>
+
+        <section class="panel journal live" aria-labelledby="logTitle">
+          <h2 id="logTitle">Journal des commandes</h2>
+          <ol id="log" class="log scroll"></ol>
         </section>
       </div>
     </main>

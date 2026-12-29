@@ -37,6 +37,8 @@ const headUnitLabels: Record<DeviceCommandName, string> = {
   'bluetooth.connect': 'Connecter un appareil',
   'bluetooth.disconnect': 'Déconnecter un appareil',
   'bluetooth.forget': 'Oublier un appareil',
+  'projection.open': 'Afficher CarPlay ou Android Auto',
+  'projection.close': 'Quitter CarPlay ou Android Auto',
   'wifi.setEnabled': 'Activer le Wi-Fi',
   'wifi.search': 'Chercher des réseaux',
   'wifi.connect': 'Se connecter à un réseau',

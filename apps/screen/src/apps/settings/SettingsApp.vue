@@ -1,25 +1,21 @@
-<script lang="ts">
-import { ref } from 'vue'
-
-type SectionName = 'phone' | 'wifi' | 'box' | 'screen' | 'car' | 'navigation' | 'about'
-/** Outlives the app: coming back finds the page that was left. */
-const current = ref<SectionName>('phone')
-</script>
-
 <script setup lang="ts">
-import { Bluetooth, Car, Cpu, Info, Monitor, Navigation, Wifi } from 'lucide-vue-next'
 import { computed, type Component } from 'vue'
 import { version } from '../../../package.json'
 import { useBox } from '../../car'
 import { useBluetooth, useDisplay, useWifi } from '../../device'
 import { usePreferences } from '../../preferences/preferences'
+import { useStage } from '../../stage/stage'
 import { paintName } from './colour'
+import { settingsPages, type SettingsPage } from './pages'
 import AboutSection from './sections/AboutSection.vue'
 import BoxSection from './sections/BoxSection.vue'
+import ButtonsSection from './sections/ButtonsSection.vue'
 import CarSection from './sections/CarSection.vue'
 import NavigationSection from './sections/NavigationSection.vue'
 import PhoneSection from './sections/PhoneSection.vue'
 import ScreenSection from './sections/ScreenSection.vue'
+import SoundSection from './sections/SoundSection.vue'
+import TripsSection from './sections/TripsSection.vue'
 import WifiSection from './sections/WifiSection.vue'
 
 const { bluetooth, phone } = useBluetooth()
@@ -30,63 +26,60 @@ const preferences = usePreferences()
 
 const boxTexts = { online: 'En liaison', connecting: 'Pas de réponse', incompatible: 'Version incompatible' }
 
-type Section = { name: SectionName; label: string; summary: string; icon: Component; view: Component }
-const sections = computed<Section[]>(() => [
-  {
-    name: 'phone',
-    label: 'Téléphone',
-    summary: !bluetooth.value ? 'Indisponible' : !bluetooth.value.enabled ? 'Bluetooth coupé' : (phone.value?.name ?? 'Aucun connecté'),
-    icon: Bluetooth,
-    view: PhoneSection,
-  },
-  {
-    name: 'wifi',
-    label: 'Wi-Fi',
-    summary: !wifi.value ? 'Indisponible' : !wifi.value.enabled ? 'Coupé' : (network.value?.name ?? 'Aucun réseau'),
-    icon: Wifi,
-    view: WifiSection,
-  },
-  { name: 'box', label: 'Boîtier', summary: boxTexts[status.value], icon: Cpu, view: BoxSection },
-  {
-    name: 'screen',
-    label: 'Écran',
-    summary: brightness.value === null ? 'Animation, veille' : `Luminosité ${Math.round(brightness.value)} %`,
-    icon: Monitor,
-    view: ScreenSection,
-  },
-  { name: 'car', label: 'Voiture', summary: paintName(preferences.carColour), icon: Car, view: CarSection },
-  {
-    name: 'navigation',
-    label: 'Navigation',
-    summary: preferences.mapOrientation === 'north' ? 'Nord en haut' : 'Sens de la marche',
-    icon: Navigation,
-    view: NavigationSection,
-  },
-  { name: 'about', label: 'À propos', summary: `Version ${version}`, icon: Info, view: AboutSection },
-])
-const shown = computed(() => sections.value.find(({ name }) => name === current.value)!)
+const proposals = { off: 'Pas de proposition', ask: 'Proposés au départ', start: 'Démarrent tout seuls' }
+
+const views: Record<SettingsPage, Component> = {
+  phone: PhoneSection,
+  wifi: WifiSection,
+  navigation: NavigationSection,
+  trips: TripsSection,
+  sound: SoundSection,
+  buttons: ButtonsSection,
+  screen: ScreenSection,
+  car: CarSection,
+  box: BoxSection,
+  about: AboutSection,
+}
+const summaries = computed<Record<SettingsPage, string>>(() => ({
+  phone: !bluetooth.value ? 'Indisponible' : !bluetooth.value.enabled ? 'Bluetooth coupé' : (phone.value?.name ?? 'Aucun connecté'),
+  wifi: !wifi.value ? 'Indisponible' : !wifi.value.enabled ? 'Coupé' : (network.value?.name ?? 'Aucun réseau'),
+  navigation: preferences.mapOrientation === 'north' ? 'Nord en haut' : 'Sens de la marche',
+  trips: proposals[preferences.tripProposal],
+  sound: preferences.assistantVoice ? 'Réponses à voix haute' : 'Réponses écrites',
+  buttons: 'Volant et console',
+  screen: brightness.value === null ? 'Animation, veille' : `Luminosité ${Math.round(brightness.value)} %`,
+  car: paintName(preferences.carColour),
+  box: boxTexts[status.value],
+  about: `Version ${version}`,
+}))
+
+/** The pages that start a new group in the list. */
+const groups: SettingsPage[] = ['navigation', 'buttons', 'box']
+
+const stage = useStage()
+const current = computed(() => settingsPages.find(({ view }) => view === stage.views.settings)?.view ?? settingsPages[0].view)
 </script>
 
 <template>
   <section class="settings" aria-label="Réglages">
     <nav>
       <button
-        v-for="{ name, label, summary, icon } in sections"
-        :key="name"
+        v-for="{ view, label, icon } in settingsPages"
+        :key="view"
         type="button"
-        :class="{ current: name === current }"
-        :aria-current="name === current ? 'page' : undefined"
-        @click="current = name"
+        :class="{ current: view === current, group: groups.includes(view) }"
+        :aria-current="view === current ? 'page' : undefined"
+        @click="stage.open('settings', view)"
       >
         <component :is="icon" class="icon" :size="32" :stroke-width="1.75" aria-hidden="true" />
         <span class="text">
           <span class="label">{{ label }}</span>
-          <span class="summary">{{ summary }}</span>
+          <span class="summary">{{ summaries[view] }}</span>
         </span>
       </button>
     </nav>
     <main>
-      <component :is="shown.view" :key="shown.name" />
+      <component :is="views[current]" :key="current" />
     </main>
   </section>
 </template>
@@ -99,10 +92,11 @@ const shown = computed(() => sections.value.find(({ name }) => name === current.
 nav {
   display: grid;
   grid-auto-rows: 1fr;
-  padding: var(--space-2);
+  padding: 0 var(--space-2);
   border-right: 1px solid var(--line);
 }
 nav button {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 20px;
@@ -112,6 +106,17 @@ nav button {
 }
 .current {
   background: var(--button);
+}
+.group::before {
+  content: '';
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: var(--line);
+}
+.current::before,
+.current + .group::before {
+  content: none;
 }
 .icon {
   flex: none;

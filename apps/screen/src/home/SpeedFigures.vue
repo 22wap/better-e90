@@ -5,27 +5,37 @@ import { useStage } from '../stage/stage'
 import { DASH, formatNumber } from '../ui/format'
 import { useSteadyRpm } from './steady-rpm'
 
+const { enlarged } = defineProps<{ /** Along the road: as tall as two rows of readings. */ enlarged: boolean }>()
+
 const { mode } = useStage()
 const { displayed: speed } = useSpeed()
 const { gear } = useGear()
 const rpm = useSteadyRpm()
-/** The strip takes over the engine speed there. */
-const small = computed(() => mode.value === 'guide')
+const place = computed(() => (mode.value !== 'drive' ? 'standing' : enlarged ? 'large' : 'small'))
 </script>
 
-<!-- Large at the top left, or small at the bottom left of the map: the same figures, moved and scaled. -->
+<!--
+  The speed goes from the top left corner to the bottom of the map. What goes with it stands under it here, beside it there: it fades from one to the other.
+  Nothing depends on how many digits there are.
+-->
 <template>
-  <div :class="{ small }">
+  <div :class="place">
     <p class="speed glides">{{ formatNumber(speed) }}</p>
-    <p class="gear glides">{{ gear ?? DASH }}</p>
-    <p class="unit speed-unit glides">km/h</p>
-    <p class="rpm glides" :class="{ absent: small }">{{ formatNumber(rpm) }}</p>
-    <p class="unit rpm-unit glides" :class="{ absent: small }">tr/min</p>
+    <div class="under glides" :class="{ absent: place !== 'standing' }">
+      <p class="unit">km/h</p>
+      <p class="row">
+        <span class="gear">{{ gear ?? DASH }}</span><span class="rpm">{{ formatNumber(rpm) }}</span><span class="unit">tr/min</span>
+      </p>
+    </div>
+    <p class="gear beside glides" :class="{ absent: place === 'standing' }">{{ gear ?? DASH }}</p>
+    <p class="unit beside glides" :class="{ absent: place === 'standing' }">km/h</p>
   </div>
 </template>
 
 <style scoped>
-p {
+.speed,
+.under,
+.beside {
   position: absolute;
   top: 0;
   left: 0;
@@ -33,42 +43,56 @@ p {
   white-space: nowrap;
   transform-origin: 0 0;
 }
+/* The blank beside a digit grows with it: the ink stays on the margin at every size. */
 .speed {
-  width: 290px;
   font-size: var(--type-hero);
   font-weight: 500;
-  text-align: right;
-  transform: translate(116px, 12px);
+  transform: translate(121px, 6px);
 }
-.gear {
-  font-size: 84px;
-  font-weight: 500;
-  color: var(--amber);
-  transform: translate(430px, 22px);
+.small .speed {
+  transform: translate(124px, 608px) scale(0.42);
 }
+.large .speed {
+  transform: translate(120px, 532px) scale(0.9);
+}
+
 .unit {
   font-size: var(--type-body);
   color: var(--text-dim);
 }
-.speed-unit {
-  transform: translate(430px, 148px);
+.gear {
+  font-weight: 500;
+  color: var(--amber);
+}
+.under {
+  transform: translate(128px, 184px);
+}
+.row {
+  display: flex;
+  align-items: baseline;
+  margin-top: 14px;
+  font-size: 42px;
+}
+.row .gear {
+  width: 44px;
 }
 .rpm {
-  width: 290px;
-  font-size: 42px;
+  width: 100px;
+  margin-right: 10px;
   text-align: right;
-  transform: translate(116px, 184px);
 }
-.rpm-unit {
-  transform: translate(430px, 198px);
+
+.gear.beside {
+  font-size: 56px;
+  transform: translate(376px, 556px);
 }
-.small .speed {
-  transform: translate(116px, 617px) scale(0.42);
+.unit.beside {
+  transform: translate(376px, 652px);
 }
-.small .gear {
-  transform: translate(250px, 620px) scale(0.44);
+.small .gear.beside {
+  transform: translate(250px, 616px) scale(0.66);
 }
-.small .speed-unit {
-  transform: translate(250px, 659px) scale(0.84);
+.small .unit.beside {
+  transform: translate(250px, 656px) scale(0.84);
 }
 </style>

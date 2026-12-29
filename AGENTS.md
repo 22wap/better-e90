@@ -15,7 +15,7 @@ Règles :
 - Jamais de commande qui touche aux clés, à l'antidémarrage, au codage ou au flash.
 - Code et commentaires en anglais, textes affichés en français.
 
-Commandes : `bun run dev`, `bun run check`, `bun run test`. Une fois par machine : `bun run scripts/fetch-map.ts` (carte d'Île-de-France hors ligne, 121 Mo).
+Commandes : `bun run dev`, `bun run check`, `bun run test`. Une fois par machine : `bun run scripts/fetch-map.ts` (carte d'Île-de-France hors ligne, 121 Mo) et `bun run scripts/build-routes.ts` (calcul d'itinéraire sans réseau, 600 Mo dans `data/routing/`, servi par `bun run dev` sur le port 4300). Après la carte : `bun run scripts/fetch-danger-zones.ts [fichier Lufop]` (zones de danger ; sans fichier, les radars publiés par l'État).
 
 ## L'écran (`apps/screen/src`)
 
@@ -23,5 +23,7 @@ Commandes : `bun run dev`, `bun run check`, `bun run test`. Une fois par machine
 - `car/reading.ts` : accès par clé à n'importe quel signal, pour les vues où le conducteur choisit la mesure. Ailleurs, un composable par fonction.
 - `stage/` : décide ce qu'on voit (garé, en route, guidé, application) et fait glisser voiture et carte ensemble. Tout placement vit dans `layouts.ts`.
 - `map/`, `navigation/`, `scene/` : la carte, l'itinéraire, la voiture 3D.
+- `danger/` : les zones de danger, sur la carte et en alerte. En mode `zones`, rien ne doit laisser deviner où est l'appareil.
+- `actions/` : ce que font les boutons du volant et de la console (`use-actions.ts`), et la liste des endroits précis où ils mènent (`targets.ts`), que l’assistant lit aussi.
 - `home/` : l'accueil et la barre d'icônes. `apps/` : les applications plein écran. `notifications/`, `preferences/`.
 - L'écran fait toujours 1920 × 720 : aucune mise en page adaptative.
