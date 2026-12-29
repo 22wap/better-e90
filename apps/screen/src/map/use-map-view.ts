@@ -286,8 +286,11 @@ export function useMapView(
       if (fingers.size > 1) return
       const { offsetX: x, offsetY: y } = event
       const picks = planning.value && !navigation.destination.value
-      const timer = picks ? setTimeout(() => scene && control.pick(scene.onMap(x, y)), HOLD_MS) : undefined
-      holding = { x, y, timer }
+      const hold: typeof holding = { x, y }
+      // At the next frame: on a busy screen, a move of the finger may still be waiting to be heard.
+      const settle = () => requestAnimationFrame(() => holding === hold && scene && control.pick(scene.onMap(x, y)))
+      if (picks) hold.timer = setTimeout(settle, HOLD_MS)
+      holding = hold
     },
     drag(event: PointerEvent) {
       // Beside the car there is nothing to drag: a finger that slips still opens the map.

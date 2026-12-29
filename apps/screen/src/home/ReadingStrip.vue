@@ -39,10 +39,10 @@ const ROW_HEIGHT = 80
 
 /** Who shows, row by row, from where and how far apart (px). Fuel and range stand by the parked car, turbo means nothing there. */
 const boards = {
-  showroom: { rows: [['coolant', 'oil', 'voltage', 'average', 'distance']], from: 128, step: 363 },
-  split: { rows: [['coolant', 'oil', 'boost', 'litres', 'range', 'average', 'distance', 'voltage']], from: 128, step: 227 },
-  drive: { rows: [['rpm', 'range', 'average']], from: 336, step: 168 },
-  enlarged: { rows: [['rpm', 'range', 'average'], ['oil', 'coolant', 'instant']], from: 456, step: 156 },
+  showroom: { rows: [['oil', 'coolant', 'voltage', 'average', 'distance']], from: 128, step: 363 },
+  split: { rows: [['oil', 'coolant', 'boost', 'litres', 'range', 'average', 'distance', 'voltage']], from: 128, step: 227 },
+  drive: { rows: [['rpm', 'range', 'average']], from: 336, step: 161 },
+  enlarged: { rows: [['rpm', 'range', 'average'], ['oil', 'coolant', 'instant']], from: 450, step: 156 },
   plan: { rows: [], from: 0, step: 0 },
 } satisfies Record<string, { rows: Name[][]; from: number; step: number }>
 type Board = keyof typeof boards

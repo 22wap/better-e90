@@ -15,7 +15,7 @@ let frame = 0
 function follow() {
   const next = level()
   shown += (next - shown) * (next > shown ? ATTACK : RELEASE)
-  body.value!.style.transform = `scale(${0.34 + 0.66 * Math.sqrt(shown)}, ${0.1 + 0.9 * shown})`
+  body.value!.style.transform = `scale(${0.34 + 0.66 * shown}, ${0.14 + 0.86 * shown ** 1.5})`
   frame = requestAnimationFrame(follow)
 }
 
@@ -52,6 +52,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   position: absolute;
   inset: 0 0 auto;
   height: 2px;
+  clip-path: inset(-12px 0);
 }
 .rail {
   position: absolute;
@@ -69,10 +70,10 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 }
 .place {
   position: absolute;
-  top: -11px;
+  top: -7px;
   left: calc(50% - 600px);
   width: 1200px;
-  height: 24px;
+  height: 16px;
   transition:
     transform 0.5s var(--ease-out),
     opacity var(--calm) ease-out;
@@ -82,14 +83,14 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
   height: 100%;
   border-radius: 50%;
   background: var(--text);
-  transform: scale(0.34, 0.1);
+  transform: scale(0.34, 0.14);
 }
 .speaking .body {
   background: var(--amber);
 }
 
 .thinking .place {
-  transform: scale(0.42, 1.5);
+  transform: scale(0.42, 1.8);
 }
 .thinking .wander {
   animation: wander 1.5s var(--ease-glide) infinite alternate;
@@ -104,7 +105,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 }
 /* Far wider than the screen: only its straight middle shows. */
 .done .place {
-  transform: scale(9, 1.6);
+  transform: scale(9, 1.8);
 }
 .problem .place,
 .writing .place {

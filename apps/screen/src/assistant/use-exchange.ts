@@ -26,8 +26,8 @@ const problems: Record<Problem | 'noMicrophone', readonly [title: string, detail
   offline: ['Pas de connexion', 'L’assistant a besoin d’internet'],
   refused: ['L’assistant est refusé', 'Le service n’accepte pas la clé ou le modèle'],
   failed: ['L’échange s’est interrompu', 'Le réseau est peut-être faible'],
-  limit: ['L’échange a assez duré', 'Rappelle l’assistant pour continuer'],
-  noMicrophone: ['Pas de micro', 'À l’arrêt, tu peux écrire'],
+  limit: ['L’échange a assez duré', 'Rappelez l’assistant pour continuer'],
+  noMicrophone: ['Pas de micro', 'Vous pouvez écrire, à l’arrêt'],
 }
 
 /** One exchange at a time, from the first word to the last. `close` hides the assistant. */
@@ -43,7 +43,10 @@ export function useExchange(close: () => void) {
   const detail = ref('')
   const choices = shallowRef<readonly Place[]>([])
   const written = ref('')
-  const canWrite = computed(() => movement.value !== 'rolling')
+  const standing = computed(() => movement.value !== 'rolling')
+  /** Writing would not help against the other problems. */
+  const silenced = ref(false)
+  const canWrite = computed(() => standing.value && (phase.value === 'problem' ? silenced.value : phase.value !== 'writing' && phase.value !== 'done'))
 
   let relay: Relay | null = null
   let sound: ReturnType<typeof createSound> | null = null
@@ -91,6 +94,7 @@ export function useExchange(close: () => void) {
     ;[said.value, detail.value] = problems[problem]
     heard.value = ''
     choices.value = []
+    silenced.value = problem === 'noMicrophone'
     enter('problem', PROBLEM_MS)
   }
 
@@ -178,11 +182,12 @@ export function useExchange(close: () => void) {
   }
 
   function finish(text: string, more: string | null = '') {
-    // A second thing done for the same sentence comes under the first.
-    if (phase.value === 'done') detail.value = [detail.value, text].filter(Boolean).join(' · ')
+    const before = phase.value === 'done' ? said.value : ''
+    // Two things done for the same sentence: the destination is the one to read.
+    if (before && !more) detail.value = [detail.value, text].filter(Boolean).join(' · ')
     else {
       said.value = text
-      detail.value = more ?? ''
+      detail.value = [more, before].filter(Boolean).join(' · ')
     }
     choices.value = []
     if (spoken() && preferences.assistantVoice) sound?.chime('done')
@@ -207,7 +212,7 @@ export function useExchange(close: () => void) {
   async function start() {
     clear()
     if (!navigator.onLine) return fail('offline')
-    if (mute) return canWrite.value ? write() : fail('noMicrophone')
+    if (mute) return standing.value ? write() : fail('noMicrophone')
     enter('listening', SILENCE_MS)
     connect(preferences.assistantVoice)
     const mine = (sound = createSound())

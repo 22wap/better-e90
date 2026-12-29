@@ -3,6 +3,7 @@ import { checkControl, type SignalPatch } from '@e90/protocol'
 import { createSSRApp } from 'vue'
 import { carKey, createCar } from '../src/car/car'
 import { useAlerts } from '../src/car/domains/alerts'
+import { useGear } from '../src/car/domains/drive'
 import { useEngine, useStopStart, useTurbo, useWarmUp } from '../src/car/domains/engine'
 import { useFuel } from '../src/car/domains/trip'
 import type { LinkEvents } from '../src/link/link'
@@ -31,6 +32,21 @@ test('boost is relative to the air outside, and unknown without it', () => {
   give({ 'engine.boostPressure': null })
   expect(turbo.boost.value).toBeNull()
   expect(turbo.boostTarget.value).toBeCloseTo(1.4)
+})
+
+test('the gear stays during a change, and neutral shows only when it is real', () => {
+  const { used, give } = withCar(useGear)
+  const { gear } = used
+  give({ 'drive.gear': '2', 'drive.neutral': false, 'drive.speed': 30 })
+  expect(gear.value).toBe('2')
+  give({ 'drive.gear': 'N' })
+  expect(gear.value).toBe('2')
+  give({ 'drive.gear': '3' })
+  expect(gear.value).toBe('3')
+  give({ 'drive.gear': 'N', 'drive.neutral': true })
+  expect(gear.value).toBe('N')
+  give({ 'drive.gear': 'N', 'drive.neutral': false, 'drive.speed': 0 })
+  expect(gear.value).toBeNull()
 })
 
 test('power reads 143 ch for the 105 kW of a 318d', () => {

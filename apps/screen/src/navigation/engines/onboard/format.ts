@@ -42,15 +42,17 @@ const ARRAYS = {
   /** UTF-8 names one after the other, and where each starts. */
   nameText: Uint8Array,
   nameStart: Uint32Array,
-  /** Sum of the weights of the words of each name. */
+  /** Sum of the shares of the words of each name. */
   nameWeight: Uint16Array,
   /** The entries of a name follow each other: its first one. */
   nameEntry: Uint32Array,
   /** Sorted words, one per line. */
   wordText: Uint8Array,
-  /** The rarer, the heavier. */
+  /** What it is worth in what is asked: the rarer, the heavier. */
   wordWeight: Uint8Array,
-  /** Names that have each word: increasing numbers, written as variable-length differences. */
+  /** What it is worth in a name: less for one that only tells the kind of place. */
+  wordShare: Uint8Array,
+  /** Names that have each word: increasing numbers, written as variable-length differences, doubled, plus 1 when it is only a nickname. */
   wordStart: Uint32Array,
   wordNames: Uint8Array,
   entryTown: Uint16Array,

@@ -31,12 +31,12 @@ const away = ({ longitude, latitude }: Place) =>
   <div class="assistant" role="dialog" aria-label="Assistant" :aria-hidden="!open">
     <div v-if="open" class="outside" @click="toggle" />
     <Transition name="panel">
-      <section v-if="open" class="panel" :class="[phase, { writing: phase === 'writing' }]" @click="phase !== 'writing' && toggle()">
+      <section v-if="open" class="panel" :class="[phase, { writing: phase === 'writing' }]" @click="toggle">
         <VoiceLine :phase="phase" :level="level" />
 
         <Transition name="fade">
-          <div v-if="phase === 'writing'" class="desk">
-            <p class="field"><span class="typed">{{ written }}</span><span class="caret" /><span v-if="!written" class="hint">Demande ce que tu veux</span></p>
+          <div v-if="phase === 'writing'" class="desk" @click.stop>
+            <p class="field"><span class="typed">{{ written }}</span><span class="caret" /><span v-if="!written" class="hint">Que voulez-vous ?</span></p>
             <ScreenKeyboard v-model="written" submit-label="Envoyer" @submit="submit()" />
             <div class="examples">
               <button v-for="example in examples" :key="example" type="button" @click="submit(example)">{{ example }}</button>
@@ -45,12 +45,12 @@ const away = ({ longitude, latitude }: Place) =>
 
           <div v-else class="talk" aria-live="polite">
             <RisingWords class="heard" :class="{ small: said, medium: choices.length && !said }" :text="heard" />
-            <Transition name="fade"><p v-if="phase === 'listening' && !heard && !said" class="invite">Je t’écoute</p></Transition>
+            <Transition name="fade"><p v-if="phase === 'listening' && !heard && !said" class="invite">Je vous écoute</p></Transition>
 
             <div class="answer" :class="{ alone: !heard, brief: choices.length }">
               <Transition name="mark"><Check v-if="phase === 'done'" class="mark" :size="64" :stroke-width="1.75" /></Transition>
-              <div>
-                <RisingWords class="said" :class="{ shifted: phase === 'done' }" :text="said" />
+              <div class="lines" :class="{ shifted: phase === 'done' }">
+                <RisingWords class="said" :text="said" />
                 <p v-if="detail" class="detail">{{ detail }}</p>
               </div>
             </div>
@@ -70,7 +70,7 @@ const away = ({ longitude, latitude }: Place) =>
         </Transition>
 
         <Transition name="fade">
-          <BaseButton v-if="canWrite && phase !== 'writing' && phase !== 'done'" class="write" label="Écrire" :icon="Keyboard" @click.stop="write" />
+          <BaseButton v-if="canWrite" class="write" label="Écrire" :icon="Keyboard" @click.stop="write" />
         </Transition>
       </section>
     </Transition>
@@ -90,7 +90,7 @@ const away = ({ longitude, latitude }: Place) =>
 .panel {
   position: absolute;
   inset: 0 0 0 var(--bar-width);
-  background: rgb(12 13 14 / 0.97);
+  background: var(--background);
   pointer-events: auto;
   transform: translateY(380px);
   transition: transform 0.45s var(--ease-out);
@@ -155,6 +155,8 @@ const away = ({ longitude, latitude }: Place) =>
   font-size: 56px;
   font-weight: 500;
   line-height: 1.18;
+}
+.lines {
   transition: transform var(--calm) var(--ease-out);
 }
 .shifted {

@@ -17,6 +17,13 @@ function open() {
     waiting.get(data.id)?.resolve(data)
     waiting.delete(data.id)
   })
+  // Its script did not load: nobody will answer. The next question tries again.
+  opened.addEventListener('error', () => {
+    opened.terminate()
+    worker = undefined
+    for (const { reject } of waiting.values()) reject(new Error('No address book'))
+    waiting.clear()
+  })
   return opened
 }
 

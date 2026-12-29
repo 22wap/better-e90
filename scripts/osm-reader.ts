@@ -71,7 +71,7 @@ function identifiers(bytes: Uint8Array) {
 
 /** A way or a relation, its members still to be read: most are of no use. */
 function readShape(bytes: Uint8Array, relation: boolean) {
-  const shape = { id: 0, keys: [] as number[], values: [] as number[], members: EMPTY, types: EMPTY }
+  const shape = { id: 0, keys: [] as number[], values: [] as number[], members: EMPTY as Uint8Array, types: EMPTY as Uint8Array }
   const message = new Message(bytes)
   message.fields(field => {
     if (field === 1) shape.id = message.varint()
@@ -93,7 +93,7 @@ async function blocksOf(path: string) {
   const { size } = await file.stat()
   const blocks: { at: number; size: number }[] = []
   const read = async (at: number, length: number) => (await file.read(Buffer.alloc(length), 0, length, at)).buffer
-  for (let at = 0; at < size; ) {
+  for (let at = 0; at < size;) {
     const headerSize = (await read(at, 4)).readUInt32BE()
     const header = new Message(await read(at + 4, headerSize))
     let type = ''
@@ -206,7 +206,8 @@ export async function readFeatures(path: string, wanted: (tags: Tags) => boolean
             if (!key) continue
             const tags: Tags = {}
             for (; key; key = tagged.varint()) tags[text(key)] = text(tagged.varint())
-            if (wanted(tags)) features.push({ tags, longitude: degrees(longitude, longitudeOffset), latitude: degrees(latitude, latitudeOffset) })
+            if (wanted(tags))
+              features.push({ tags, longitude: degrees(longitude, longitudeOffset), latitude: degrees(latitude, latitudeOffset) })
           }
         } else if (field === 3 || field === 4) {
           const relation = field === 4

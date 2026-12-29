@@ -45,9 +45,15 @@ export function startRelay({ port, hosts, service }: { port: number; hosts: read
         }
         socket.data.exchange = createExchange(service, { event, sound: sound => void socket.send(sound), close: () => socket.close() })
       },
-      message({ data: { exchange } }: Socket, message) {
-        if (typeof message === 'string') exchange?.request(JSON.parse(message) as AssistantRequest)
-        else exchange?.sound(message)
+      message(socket: Socket, message) {
+        const { exchange } = socket.data
+        if (typeof message !== 'string') return exchange?.sound(message)
+        try {
+          exchange?.request(JSON.parse(message) as AssistantRequest)
+        } catch {
+          // Not something the screen says: it must not take the relay down.
+          socket.close(1007)
+        }
       },
       close({ data: { exchange } }: Socket) {
         open--

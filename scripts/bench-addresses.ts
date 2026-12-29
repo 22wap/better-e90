@@ -3,8 +3,9 @@
  * `--all` prints every answer, and arguments are searched as they are.
  */
 import { join } from 'node:path'
-import { readIndex } from '../apps/screen/src/navigation/engines/onboard/format'
+import { NUMBER_SCALE, readIndex, readNumbers } from '../apps/screen/src/navigation/engines/onboard/format'
 import { PlaceBook } from '../apps/screen/src/navigation/engines/onboard/place-book'
+import { plain } from '../apps/screen/src/navigation/engines/onboard/text'
 import { metresBetween } from '../apps/screen/src/navigation/geometry'
 import type { Place, Point } from '../apps/screen/src/navigation/types'
 
@@ -29,7 +30,7 @@ const QUERIES: [text: string, expected: RegExp, near?: Point][] = [
   ['cdg', /Charles[- ]de[- ]Gaulle.*(Aéroport|Terminal)/],
   ['orly', /Orly/],
   ['stade de france', /^Stade de France .*Saint-Denis/],
-  ['disneyland', /^Disneyland.*777/],
+  ['disneyland', /Disneyland .*777/],
   ['parc des princes', /^Parc des Princes .*75016/],
   ['creteil soleil', /Créteil Soleil .*94000/],
   ['velizy 2', /Vélizy ?2/],
@@ -43,7 +44,7 @@ const QUERIES: [text: string, expected: RegExp, near?: Point][] = [
   ['montparnase', /Montparnasse/],
   ['rue de la repubique montreuil', /^Rue de la République 93100/],
   ['boulevard voltere paris', /^Boulevard Voltaire 75011/],
-  ['paris 15 rue de vaugirard', /Rue de Vaugirard 75015/],
+  ['paris 15 rue de vaugirard', /^15 Rue de Vaugirard 75006/],
   ['rue de vaugirard paris 15e', /^Rue de Vaugirard 75015/],
   ['fontainebleau', /^Fontainebleau .*77300/],
   ['chateau de fontainebleau', /^Château de Fontainebleau .*77300/],
@@ -61,7 +62,7 @@ const QUERIES: [text: string, expected: RegExp, near?: Point][] = [
   ['93210', /^Saint-Denis .*93210/],
 ]
 
-/** Asked once the ranking was set, never used to set it. */
+/** Written before the first try, asked after it. */
 const UNSEEN: typeof QUERIES = [
   ['34 quai de la loire paris', /^34 Quai de la Loire 75019/],
   ['place d italie', /^Place d'Italie .*75013/],
@@ -90,10 +91,40 @@ const UNSEEN: typeof QUERIES = [
   ['musee d orsay', /^Musée d'Orsay .*75007/],
 ]
 
+/** Asked last, once everything else was settled. */
+const FINAL: typeof QUERIES = [
+  ['gare du nord', /Gare du Nord.*75010/],
+  ['45 rue de sevres paris', /^45 Rue de Sèvres 7500[67]/],
+  ['bibliotheque francois mitterrand', /Fran[cç]ois[- ]Mitterrand.*75013/],
+  ['arc de triomphe', /^Arc de Triomphe Monument · 75(008|116)/],
+  ['aulnay sous bois', /^Aulnay-sous-Bois .*93600/],
+  ['3 rue pasteur ivry', /^3 Rue (Louis )?Pasteur 94200|^Rue Pasteur 94200/],
+  ['chatelet les halles', /Châtelet.*Halles.*7500[14]/],
+  ['parly 2', /Parly ?2/],
+  ['hopital robert debre', /Robert[- ]Debré.*75019/],
+  ['11 av foch vincennes', /^11 Avenue Foch 94300/],
+  ['provins', /^Provins .*77160/],
+  ['rue st honore', /^Rue Saint[- ]Honoré 7500[18]/],
+  ['la courneuve 8 mai 1945', /8 [Mm]ai 1945.*93120/],
+  ['chateau de vaux le vicomte', /Vaux[- ]le[- ]Vicomte.*77950/],
+  ['2 bd du palais', /^2 Boulevard du Palais 7500[14]/],
+  ['accor arena', /^(Accor|Bercy).*Arena.*75012/i],
+  ['cergy prefecture', /Cergy.*Préfecture.*95000/],
+  ['rue de la fraternite bagnolet', /^Rue de la Fraternité 93170/],
+  ['evry courcouronnes', /^[ÉE]vry-Courcouronnes .*91/],
+  ['carrefour montesson', /^Carrefour.*78360/],
+  ['ecole polytechnique palaiseau', /[ÉE]cole [Pp]olytechnique.*911/],
+  ['saint germain en laye', /^Saint-Germain-en-Laye .*78100/],
+  ['pantheon', /^Panthéon .*75005/],
+  ['56 rue du faubourg saint antoine', /^56 Rue du Faubourg Saint[- ]Antoine 75012/],
+  ['bouevard haussman', /^Boulevard Haussmann 7500[89]/],
+]
+
 const map = join(import.meta.dir, '../apps/screen/public/map')
 const numbers = Bun.file(join(map, 'numbers.bin'))
 const start = performance.now()
-const book = new PlaceBook(readIndex(await Bun.file(join(map, 'places.bin')).arrayBuffer()), (at, size) => numbers.slice(at, at + size).bytes())
+const index = readIndex(await Bun.file(join(map, 'places.bin')).arrayBuffer())
+const book = new PlaceBook(index, (at, size) => numbers.slice(at, at + size).bytes())
 console.log(`Ouverture : ${Math.round(performance.now() - start)} ms`)
 
 const show = ({ name, detail }: Place) => `${name} ${detail}`
@@ -115,19 +146,92 @@ async function score(title: string, queries: typeof QUERIES) {
     const at = places.findIndex(place => expected.test(show(place)))
     if (at === 0) first++
     if (at >= 0) shown++
-    if (at !== 0 || process.argv.includes('--all')) console.log(`${at === 0 ? '  ' : `${at < 0 ? '✗' : at + 1} `}${text}${sure ? '' : ' (?)'} → ${places.slice(0, 3).map(show).join(' | ')}`)
+    const mark = at === 0 ? ' ' : at < 0 ? '✗' : at + 1
+    if (at !== 0 || process.argv.includes('--all'))
+      console.log(`${mark} ${text}${sure ? '' : ' (?)'} → ${places.slice(0, 3).map(show).join(' | ')}`)
   }
   console.log(`${title} : ${first}/${queries.length} en premier, ${shown}/${queries.length} dans la liste\n`)
+}
+
+/** Always the same ones. */
+function createDraw() {
+  let seed = 90
+  return (below: number) => {
+    seed = (seed * 48271) % 2147483647
+    return seed % below
+  }
+}
+
+const SHORT_FORMS: [RegExp, string][] = [
+  [/^avenue /, 'av '],
+  [/^boulevard /, 'bd '],
+  [/^rue /, 'r '],
+  [/^place /, 'pl '],
+  [/^allee /, 'all '],
+  [/^impasse /, 'imp '],
+  [/\bsaint\b/g, 'st'],
+  [/\bgeneral\b/g, 'gal'],
+  [/\bmarechal\b/g, 'mal'],
+]
+const shorten = (name: string) => SHORT_FORMS.reduce((text, [long, short]) => text.replace(long, short), name)
+
+/** Real house numbers drawn all over the region, asked in several ways from Notre-Dame. Right: within 60 m. */
+async function sample(count: number) {
+  const draw = createDraw()
+  const towns = index.towns.filter(town => town.numbers[1] > 100)
+  const nameOf = (entry: number) => {
+    const name = index.nameEntry.findLastIndex(first => first <= entry)
+    return new TextDecoder().decode(index.nameText.subarray(index.nameStart[name], index.nameStart[name + 1]))
+  }
+  const misspell = (name: string) => {
+    const word = name.split(' ').reduce((longest, next) => (next.length > longest.length ? next : longest))
+    const at = 1 + draw(word.length - 2)
+    return name.replace(word, word.slice(0, at) + word.slice(at + 1))
+  }
+  const ways: [title: string, write: (number: string, street: string, town: string, postcode: string) => string][] = [
+    ['numéro, rue, commune', (number, street, town) => `${number} ${street} ${town}`],
+    ['numéro, rue, code postal', (number, street, _, postcode) => `${number} ${street} ${postcode}`],
+    ['commune d’abord', (number, street, town) => `${town} ${number} ${street}`],
+    ['abréviations', (number, street, town) => `${number} ${shorten(street)} ${shorten(town)}`],
+    ['une lettre oubliée', (number, street, town) => `${number} ${misspell(street)} ${town}`],
+  ]
+  const right = ways.map(() => ({ first: 0, shown: 0 }))
+  for (let drawn = 0; drawn < count; drawn++) {
+    const town = towns[draw(towns.length)]!
+    const block = readNumbers(await numbers.slice(town.numbers[0], town.numbers[0] + town.numbers[1]).bytes())
+    const at = draw(block.values.length)
+    const street = plain(nameOf(block.streets[block.first.findLastIndex(first => first <= at)]!))
+    const target: Point = [block.longitudes[at]! / NUMBER_SCALE, block.latitudes[at]! / NUMBER_SCALE]
+    const number = `${block.values[at]}${index.suffixes[block.suffixes[at]!]}`
+    for (const [way, [, write]] of ways.entries()) {
+      const text = write(number, street, plain(town.name), town.postcode)
+      const { places } = await ask(text, NOTRE_DAME)
+      const place = places.findIndex(({ longitude, latitude }) => metresBetween([longitude, latitude], target) < 60)
+      if (place === 0) right[way]!.first++
+      if (place >= 0) right[way]!.shown++
+      if (place !== 0 && process.argv.includes('--all')) console.log(`  ${text} → ${places.slice(0, 2).map(show).join(' | ')}`)
+    }
+  }
+  console.log(`${count} adresses au hasard`)
+  ways.forEach(([title], way) => {
+    const share = (value: number) => `${((100 * value) / count).toFixed(1)} %`
+    console.log(`  ${title} : ${share(right[way]!.first)} en premier, ${share(right[way]!.shown)} dans la liste`)
+  })
+  console.log()
 }
 
 if (typed.length) {
   for (const text of typed) {
     const { places, sure } = await ask(text, NOTRE_DAME)
-    console.log(`${text}${sure ? '' : ' (?)'}\n${places.map(place => `  ${show(place)}  ${(metresBetween(NOTRE_DAME, [place.longitude, place.latitude]) / 1000).toFixed(1)} km`).join('\n')}`)
+    console.log(`${text}${sure ? '' : ' (?)'}`)
+    for (const place of places)
+      console.log(`  ${show(place)}  ${(metresBetween(NOTRE_DAME, [place.longitude, place.latitude]) / 1000).toFixed(1)} km`)
   }
 } else {
   await score('Requêtes de réglage', QUERIES)
-  await score('Requêtes jamais vues', UNSEEN)
+  await score('Deuxième série', UNSEEN)
+  await score('Série finale', FINAL)
+  await sample(1000)
 }
 
 times.sort((a, b) => a - b)

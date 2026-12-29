@@ -1,6 +1,18 @@
 import { metresBetween } from '../../geometry'
 import type { Place, Point } from '../../types'
-import { ByteReader, isInArea, NUMBER_SCALE, readNumbers, STREET, TOWN, unpackLatitude, unpackLongitude, type Numbers, type PlaceIndex } from './format'
+import {
+  ByteReader,
+  isInArea,
+  NUMBER_SCALE,
+  readNumbers,
+  STREET,
+  TOWN,
+  unpackLatitude,
+  unpackLongitude,
+  type Numbers,
+  type PlaceIndex,
+  type Town,
+} from './format'
 import { readQuery, sameSuffix, type HouseNumber, type Query, type Token } from './query'
 import { nearlySame, wordsOf } from './text'
 
@@ -16,21 +28,28 @@ const BLOCKS_KEPT = 16
 const OTHER_WORD = 0.97
 const PREFIX = { typing: [0.75, 0.2], done: [0.55, 0.3] } as const
 const MISSPELT = 0.55
-const SHORTEST_MISSPELT = 4
+const BADLY_MISSPELT = 0.4
 
 /** What moves a rank away from the share of the text that was found, 0..1. */
+const WHOLE_NAME = 0.04
 const REST_OF_NAME = 0.3
+const IN_TOWN = 0.06
 const REST_OF_TOWN = 0.08
 /** At 1000 km. */
 const DISTANCE = 0.3
-const FAME = 0.25
+const FAME = 0.3
 const LOST_WORD = 0.35
-/** A lost word must not be the one that matters. */
-const LOST_SHARE = 0.42
+/** `rue de paris clichy` is not a `rue de Clichy` in Paris. */
+const MIXED_UP = 0.1
+/** Of what is asked: a lost word must not be the one that matters, unless it is a town or a kind of street, often mistaken. */
+const LOST_SHARE = 0.3
 const NO_SUCH_NUMBER = 0.2
-const NO_SUCH_SUFFIX = 0.02
-/** A place found by its kind alone: `pharmacie`. */
+const NO_SUCH_SUFFIX = 0.06
+/** A place partly found by its kind: `hôpital necker`. */
 const KIND_COVER = 0.6
+const SHORTEST_QUERY = 2
+/** Of a quality kept on one byte. */
+const ROUNDING = 1 / 255
 
 /** Below, a wider search is worth a try. */
 const SURE = 0.75
@@ -42,9 +61,12 @@ const AT_THE_DOOR = 35
 const NEAR_PLACE = 120
 const NEAR_ADDRESS = 80
 const NEAR_STREET = 400
+/** 0..255: from there, a place gives its name to what is around. */
 const FAMOUS = 140
 
-type Closeness = 'usual' | 'loose'
+/** One bit each. Nobody types that many. */
+const MOST_WORDS = 16
+
 type Candidate = { entry: number; rank: number; share: number; lost: number; numbered: boolean }
 export type Findings = {
   places: Place[]
@@ -57,8 +79,10 @@ export type ReadNumbers = (start: number, size: number) => Promise<Uint8Array>
 export class PlaceBook {
   private readonly words: string[]
   private readonly wordNames: ByteReader
-  private readonly towns: { words: string[]; weights: number[]; weight: number }[]
-  private readonly kinds: string[][]
+  /** The words of each town and kind, as places in `words`. */
+  private readonly towns: { words: number[]; weight: number }[]
+  private readonly kinds: number[][]
+  private readonly townWords: Set<number>
   private readonly blocks = new Map<number, Promise<Numbers>>()
 
   constructor(
@@ -67,21 +91,20 @@ export class PlaceBook {
   ) {
     this.words = new TextDecoder().decode(index.wordText).split('\n')
     this.wordNames = new ByteReader(index.wordNames)
-    const weightOf = (word: string) => index.wordWeight[this.findWord(word)] ?? UNKNOWN_WEIGHT
-    this.towns = index.towns.map(({ name, also }) => {
-      const words = wordsOf(name)
-      const weights = words.map(weightOf)
-      return { words: [...words, ...also.flatMap(wordsOf)], weights, weight: weights.reduce((sum, weight) => sum + weight, 0) }
-    })
-    this.kinds = index.kinds.map(({ label, also }) => [label ?? '', ...also].flatMap(wordsOf))
+    const find = (texts: string[]) => texts.flatMap(wordsOf).map(word => this.findWord(word))
+    this.towns = index.towns.map(({ name, also }) => ({
+      words: find([name, ...also]),
+      weight: find([name]).reduce((sum, word) => sum + index.wordWeight[word]!, 0),
+    }))
+    this.townWords = new Set(this.towns.flatMap(({ words }) => words))
+    this.kinds = index.kinds.map(({ label, also }) => find([label ?? '', ...also]))
   }
 
   async find(text: string, near: Point | null): Promise<Findings> {
     const query = readQuery(text)
-    if (!query.tokens.some(token => !token.number)) return { places: [], sure: false }
-    let candidates = this.rank(query, near, 'usual', 0)
-    if (!candidates.length) candidates = this.rank(query, near, 'loose', 0)
-    if (!candidates.length && query.tokens.length > 1) candidates = this.rank(query, near, 'loose', 1)
+    if (text.trim().length < SHORTEST_QUERY || query.tokens.every(token => token.number)) return { places: [], sure: false }
+    let candidates = this.rank(query, near, false)
+    if (!candidates.length) candidates = this.rank(query, near, true)
     const found = await this.withNumbers(candidates, query.number)
     const [best] = found
     return { places: found.map(({ place }) => place), sure: !!best && best.share >= SURE && !best.lost && !this.isGuess(best.entry, query) }
@@ -92,91 +115,112 @@ export class PlaceBook {
     if (!isInArea(point)) return null
     const [longitude, latitude] = point
     const address = await this.nearestAddress(point)
-    const place = address && address.metres <= AT_THE_DOOR ? null : this.nearestFamous(point)
+    const famous = this.nearestFamous(point)
     const at = (name: string, detail: string | null) => ({ name, detail, longitude, latitude })
-    if (place) return at(this.nameOf(place), this.townOf(place))
+    if (famous && (!address || address.metres > Math.min(famous.metres, AT_THE_DOOR)))
+      return at(this.nameOf(famous.entry), this.townOf(famous.entry))
     if (!address || address.metres > NEAR_STREET) return null
     return at(address.metres <= NEAR_ADDRESS ? address.name : this.nameOf(address.entry), this.townOf(address.entry))
   }
 
-  /** The best entries, best first. `missing`: how many words may lead nowhere. */
-  private rank({ tokens }: Query, near: Point | null, closeness: Closeness, missing: number): Candidate[] {
-    const { index } = this
-    const nameCount = index.nameWeight.length
-    const matches = tokens.map(token => {
-      const found = this.matchWords(token, closeness)
-      const exact = [...found.keys()].filter(word => found.get(word)! >= OTHER_WORD)
-      const heaviest = Math.max(0, ...(exact.length ? exact : [...found.keys()]).map(word => index.wordWeight[word]!))
-      const near = found.size > 0 && !exact.length
-      return { token, ...this.matchNames(found), ...this.matchTowns(token, closeness, near), kinds: this.matchKinds(token), weight: heaviest || UNKNOWN_WEIGHT }
+  /** The best entries, best first. `widely`: with mistakes in any word, or one word that leads nowhere. */
+  private rank({ tokens, number }: Query, near: Point | null, widely: boolean): Candidate[] {
+    const { nameWeight, nameEntry, wordWeight, wordShare, entryTown, entryKind, entryFame, towns } = this.index
+    const nameCount = nameWeight.length
+    /** One bit per word asked. */
+    const inNames = new Uint16Array(nameCount)
+    const covered = new Uint16Array(nameCount)
+    const matches = tokens.slice(0, MOST_WORDS).map((token, at) => {
+      const found = this.matchWords(token, widely)
+      return {
+        token,
+        weight: this.weightOf(found),
+        mistakable: [...found].some(
+          ([word, quality]) => quality >= OTHER_WORD && (wordShare[word]! < wordWeight[word]! || this.townWords.has(word)),
+        ),
+        names: this.matchNames(found, 1 << at, inNames, covered),
+        towns: this.towns.map(({ words }, town) => (token.town ? Number(isPostcodeOf(token, towns[town]!)) : bestOf(words, found))),
+        townWeights: this.towns.map(({ words }) => wordWeight[words.find(word => found.has(word)) ?? -1] ?? 0),
+        kinds: this.kinds.map(words => bestOf(words, found)),
+      }
     })
     const total = matches.reduce((sum, { token, weight }) => sum + (token.number ? 0 : weight), 0)
-    const anyKind = matches.some(({ kinds }) => kinds.some(share => share > 0))
     const onlyTown = tokens.every(token => token.town)
+    const precise = tokens.some(token => token.town)
+    const ofKind = this.kinds.map((_, kind) => matches.some(({ token, kinds }) => !token.number && kinds[kind]! > 0))
+    const anyKind = ofKind.includes(true)
+    /** Words that only a name can have. */
+    const inNameOnly = matches.reduce(
+      (bits, { token, towns, kinds }, at) =>
+        token.number || towns.some(answer => answer > 0) || kinds.some(answer => answer > 0) ? bits : bits | (1 << at),
+      0,
+    )
+
+    const numberBit = matches.reduce((bits, { token }, at) => (token.number ? 1 << at : bits), 0)
 
     const best: Candidate[] = []
     let worst = -Infinity
     for (let name = 0; name < nameCount; name++) {
-      let inName = false
-      let nowhere = 0
-      let covered = 0
-      for (const { token, names, weights, somewhere } of matches) {
-        if (names[name]) {
-          inName = true
-          covered += weights[name]!
-        } else if (!somewhere && !token.number) nowhere++
-      }
-      if (nowhere > missing || !(inName || anyKind || onlyTown)) continue
-      const nameCover = Math.min(1, covered / index.nameWeight[name]!)
+      const inName = inNames[name]!
+      if (!inName && !anyKind && !onlyTown) continue
+      const nowhere = inNameOnly & ~inName
+      if (nowhere && (!widely || nowhere & (nowhere - 1))) continue
+      const nameCover = Math.min(1, covered[name]! / nameWeight[name]!)
 
-      for (let entry = index.nameEntry[name]!; entry < index.nameEntry[name + 1]!; entry++) {
-        const town = index.entryTown[entry]!
-        const kind = index.entryKind[entry]!
-        if (onlyTown && kind !== TOWN) continue
+      for (let entry = nameEntry[name]!; entry < nameEntry[name + 1]!; entry++) {
+        const kind = entryKind[entry]!
+        if (onlyTown ? kind !== TOWN : !inName && !ofKind[kind]) continue
+        const town = entryTown[entry]!
         let share = 0
         let lost = 0
-        let lostWeight = 0
-        let numbered = false
+        let misled = false
+        let numbered = number !== null
         let byKind = false
-        let townWords = false
+        let named = false
+        let onlyInName = 0
+        let onlyInTown = 0
         let townCovered = 0
-        for (const { token, names, towns, townWeights, kinds, weight } of matches) {
-          const inThisName = names[name]! / 255
-          if (token.number) {
-            numbered = !inThisName
+        for (let at = 0; at < matches.length; at++) {
+          const match = matches[at]!
+          const answerOfName = match.names[name]! / 255
+          if (match.token.number) {
+            numbered = !answerOfName
             continue
           }
-          const inTown = towns[town]!
-          const inKind = kinds[kind]!
-          const answer = Math.max(inThisName, inTown, inKind)
+          const answerOfTown = match.towns[town]!
+          const answerOfKind = match.kinds[kind]!
+          const answer = Math.max(answerOfName, answerOfTown, answerOfKind)
           if (!answer) {
             lost++
-            lostWeight += weight
+            misled = !match.mistakable && match.weight > LOST_SHARE * total
             continue
           }
-          share += weight * answer
-          if (inKind && inKind >= inThisName) byKind = true
-          else if (inTown > inThisName && !token.town) {
-            townWords = true
-            townCovered += townWeights[town]!
+          share += match.weight * answer
+          if (answerOfKind && answerOfKind >= answerOfName) byKind = true
+          else if (answerOfName && answerOfName + ROUNDING >= answerOfTown) {
+            named = true
+            if (!answerOfTown) onlyInName |= 1 << at
+          } else if (!match.token.town) {
+            onlyInTown |= 1 << at
+            townCovered += match.townWeights[town]!
           }
         }
-        if (lost > missing || lostWeight > LOST_SHARE * total || !(inName || byKind || onlyTown)) continue
+        if (lost && (!widely || lost > 1 || misled)) continue
+        if (!inName && !byKind && !onlyTown) continue
         share /= total
-        const cover = onlyTown ? 1 : byKind ? Math.max(KIND_COVER, nameCover) : nameCover
-        const restOfTown = townWords ? 1 - Math.min(1, townCovered / this.towns[town]!.weight) : 0
-        const kilometres = near ? metresBetween(near, this.pointOf(entry)) / 1000 : 0
-        const rank =
-          share -
-          REST_OF_NAME * (1 - cover) -
-          REST_OF_TOWN * restOfTown -
-          (DISTANCE * Math.log10(1 + kilometres)) / 3 -
-          LOST_WORD * lost +
-          (FAME * index.entryFame[entry]!) / 255
+        // `paris 15`, `pharmacie`, `gare versailles`: all there is to know.
+        const whole = (kind === TOWN && precise) || (byKind && !named)
+        const cover = whole ? 1 : byKind ? Math.max(KIND_COVER, nameCover) : nameCover
+        let rank = share - REST_OF_NAME * (1 - cover) - LOST_WORD * lost + (FAME * entryFame[entry]!) / 255
+        if (onlyInTown && isMixedUp(onlyInName, onlyInTown, numbered ? numberBit : 0)) rank -= MIXED_UP
+        if (onlyInTown) rank -= IN_TOWN + REST_OF_TOWN * (1 - Math.min(1, townCovered / this.towns[town]!.weight))
+        else if (cover === 1) rank += WHOLE_NAME
         if (rank <= worst) continue
-        let at = best.length
-        while (at > 0 && best[at - 1]!.rank < rank) at--
-        best.splice(at, 0, { entry, rank, share, lost, numbered })
+        if (near) rank -= (DISTANCE * Math.log10(1 + metresBetween(near, this.pointOf(entry)) / 1000)) / 3
+        if (rank <= worst) continue
+        let place = best.length
+        while (place > 0 && best[place - 1]!.rank < rank) place--
+        best.splice(place, 0, { entry, rank, share, lost, numbered })
         if (best.length > CANDIDATES) best.pop()
         if (best.length === CANDIDATES) worst = best[CANDIDATES - 1]!.rank
       }
@@ -185,7 +229,7 @@ export class PlaceBook {
   }
 
   /** Words of the index that a token may mean, and how well. */
-  private matchWords(token: Token, closeness: Closeness) {
+  private matchWords(token: Token, widely: boolean) {
     const found = new Map<number, number>()
     if (token.town) return found
     const { words } = this
@@ -193,68 +237,44 @@ export class PlaceBook {
     add(this.findWord(token.text), 1)
     for (const other of token.others) add(this.findWord(other), OTHER_WORD)
     if (token.number) return found
-    if (token.typing || token.text.length === 1 || !found.size || closeness === 'loose') {
+    if (token.typing || token.text.length === 1 || !found.size || widely) {
       const [least, more] = token.typing ? PREFIX.typing : PREFIX.done
       for (let word = this.firstFrom(token.text); words[word]?.startsWith(token.text); word++)
         add(word, words[word] === token.text ? 1 : least + (more * token.text.length) / words[word]!.length)
     }
-    if (canBeMisspelt(token) && (!found.size || closeness === 'loose'))
-      for (let word = 0; word < words.length; word++) if (nearlySame(token.text, words[word]!, token.typing)) add(word, MISSPELT)
+    if (!found.size || widely) for (let word = 0; word < words.length; word++) add(word, misspelling(token, words[word]!, widely))
     return found
   }
 
-  /** For each name: how well its best word answers (0..255), and the weight of that word. */
-  private matchNames(found: Map<number, number>) {
-    const { wordStart, wordWeight, nameWeight } = this.index
-    const names = new Uint8Array(nameWeight.length)
-    const weights = new Uint8Array(nameWeight.length)
+  /** What a token is worth: as much as the word it is, or as the rarest it may be. */
+  private weightOf(found: Map<number, number>) {
+    let weight = 0
+    let exact = 0
     for (const [word, quality] of found) {
+      weight = Math.max(weight, this.index.wordWeight[word]!)
+      if (quality >= OTHER_WORD) exact = Math.max(exact, this.index.wordWeight[word]!)
+    }
+    return exact || weight || UNKNOWN_WEIGHT
+  }
+
+  /** How well each name answers with its best word, 0..255. Notes which names do, and how much of them it covers. */
+  private matchNames(found: Map<number, number>, bit: number, inNames: Uint16Array, covered: Uint16Array) {
+    const { wordStart, wordShare } = this.index
+    const names = new Uint8Array(inNames.length)
+    // Best words first: the others have nothing to add.
+    for (const [word, quality] of [...found].sort(([, a], [, b]) => b - a)) {
       const answer = Math.round(quality * 255)
-      const weight = wordWeight[word]!
       this.wordNames.at = wordStart[word]!
-      for (let name = 0; this.wordNames.at < wordStart[word + 1]!; ) {
-        name += this.wordNames.unsigned()
-        if (names[name]! >= answer) continue
+      for (let name = 0; this.wordNames.at < wordStart[word + 1]!;) {
+        const step = this.wordNames.unsigned()
+        name += step >>> 1
+        if (names[name]) continue
         names[name] = answer
-        weights[name] = weight
+        inNames[name]! |= bit
+        covered[name]! += step & 1 ? wordShare[word]! >> 1 : wordShare[word]!
       }
     }
-    return { names, weights }
-  }
-
-  private matchTowns(token: Token, closeness: Closeness, unknown: boolean) {
-    const towns = new Float32Array(this.towns.length)
-    const townWeights = new Uint8Array(this.towns.length)
-    let somewhere = false
-    if (!token.number)
-      this.towns.forEach(({ words, weights }, town) => {
-        const { postcode, also } = this.index.towns[town]!
-        if (token.town) {
-          if (postcode.startsWith(token.text) || also.includes(token.text)) towns[town] = 1
-        } else
-          words.forEach((word, at) => {
-            const quality = this.closenessOf(token, word, closeness === 'loose' || unknown)
-            if (quality <= towns[town]!) return
-            towns[town] = quality
-            townWeights[town] = weights[at] ?? 0
-          })
-        somewhere ||= towns[town]! > 0
-      })
-    return { towns, townWeights, somewhere: somewhere || this.matchKinds(token).some(share => share > 0) }
-  }
-
-  private matchKinds(token: Token) {
-    return this.kinds.map(words => (token.town || token.number ? 0 : Math.max(0, ...words.map(word => this.closenessOf(token, word, false)))))
-  }
-
-  private closenessOf(token: Token, word: string, loose: boolean) {
-    if (word === token.text) return 1
-    if (token.others.includes(word)) return OTHER_WORD
-    if ((token.typing || loose) && word.startsWith(token.text)) {
-      const [least, more] = token.typing ? PREFIX.typing : PREFIX.done
-      return least + (more * token.text.length) / word.length
-    }
-    return loose && canBeMisspelt(token) && nearlySame(token.text, word, token.typing) ? MISSPELT : 0
+    return names
   }
 
   /** Puts the house number on the streets that have it, and drops what says the same thing twice. */
@@ -348,22 +368,22 @@ export class PlaceBook {
 
   private nearestFamous(point: Point) {
     const { entryKind, entryFame } = this.index
-    let nearest: number | null = null
-    let least = NEAR_PLACE
+    let nearest: { entry: number; metres: number } | null = null
     for (let entry = 0; entry < entryKind.length; entry++) {
       if (entryFame[entry]! < FAMOUS || entryKind[entry]! <= TOWN) continue
       const metres = metresBetween(point, this.pointOf(entry))
-      if (metres >= least) continue
-      least = metres
-      nearest = entry
+      if (metres < (nearest?.metres ?? NEAR_PLACE)) nearest = { entry, metres }
     }
     return nearest
   }
 
-  /** `victor hugo` is a street among many other things, unlike `rue victor hugo`. */
+  /** `victor hugo` is a street among many other things, unlike `rue victor hugo`. So is the `hôtel de Marseille` for `marseille`. */
   private isGuess(entry: number, { tokens }: Query) {
-    const [type] = wordsOf(this.nameOf(entry))
-    return this.index.entryKind[entry] === STREET && !tokens.some(({ text, others }) => text === type || others.includes(type!))
+    const kind = this.index.entryKind[entry]!
+    if (kind === TOWN || (kind !== STREET && tokens.length > 1)) return false
+    const [first] = wordsOf(this.nameOf(entry))
+    const label = wordsOf(this.index.kinds[kind]!.label ?? '')
+    return !tokens.some(({ text, others }) => [first, ...label].some(word => word === text || others.includes(word!)))
   }
 
   private pointOf(entry: number): Point {
@@ -413,4 +433,25 @@ const isSame = (place: Place, other: Place) =>
   place.name === other.name &&
   (place.detail === other.detail || metresBetween([place.longitude, place.latitude], [other.longitude, other.latitude]) < SAME_PLACE)
 
-const canBeMisspelt = ({ text }: Token) => text.length >= SHORTEST_MISSPELT && !/\d/.test(text)
+const bestOf = (words: number[], found: Map<number, number>) => {
+  let best = 0
+  for (const word of words) best = Math.max(best, found.get(word) ?? 0)
+  return best
+}
+
+const isPostcodeOf = ({ text }: Token, { postcode, also }: Town) => postcode.startsWith(text) || also.includes(text)
+
+const firstBit = (bits: number) => bits & -bits
+
+/** Whether the words of the name, one bit each, are mingled with those of the town, or stand on both sides of the house number. */
+const isMixedUp = (name: number, town: number, number: number) =>
+  (name > firstBit(town) && town > firstBit(name)) || (number > 0 && name > number && firstBit(name) < number)
+
+/** Very short words are too close to each other, and nobody gets the first letter and another one wrong. */
+function misspelling({ text, typing }: Token, word: string, widely: boolean) {
+  if (text.length < (widely ? 3 : 4) || text.length > word.length + 2 || (!typing && word.length > text.length + 2) || text < 'a') return 0
+  const sameStart = text.charCodeAt(0) === word.charCodeAt(0)
+  if (!sameStart && text[1] !== word[1] && text[1] !== word[0] && text[0] !== word[1]) return 0
+  if (nearlySame(text, word, typing, 1)) return MISSPELT
+  return widely && sameStart && text.length >= 6 && nearlySame(text, word, typing, 2) ? BADLY_MISSPELT : 0
+}

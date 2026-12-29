@@ -8,20 +8,9 @@ import { existsSync } from 'node:fs'
 import { mkdir, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import {
-  ByteWriter,
-  isInArea,
-  NUMBER_SCALE,
-  packLatitude,
-  packLongitude,
-  STREET,
-  TOWN,
-  writeIndex,
-  writeNumbers,
-  type Kind,
-  type Town,
-} from '../apps/screen/src/navigation/engines/onboard/format'
+import { isInArea, STREET, TOWN, type Kind } from '../apps/screen/src/navigation/engines/onboard/format'
 import { plain, telling, wordsOf } from '../apps/screen/src/navigation/engines/onboard/text'
+import { buildIndex, type Entry, type House, type Part } from './address-index'
 import { osmExtract } from './osm-extract'
 import { readFeatures, type Feature } from './osm-reader'
 import { isNamedRoad, PLACE_KINDS } from './place-kinds'
@@ -48,12 +37,6 @@ const NICKNAMES = ['alt_name', 'short_name', 'official_name', 'old_name', 'loc_n
 const root = join(import.meta.dir, '..')
 const cache = join(root, 'node_modules/.cache/ban')
 const target = join(root, 'apps/screen/public/map')
-
-type House = { value: number; suffix: string; longitude: number; latitude: number }
-type Street = { key: string; part: Part; houses: House[] }
-/** A town, or what one of its postcodes covers. */
-type Part = { name: string; postcode: string; also: string[]; insee: string; size: number; streets: Map<string, Street>; id: number }
-type Entry = { name: string; nicknames: string[]; part: Part; longitude: number; latitude: number; kind: number; fame: number; street?: Street }
 
 async function download() {
   await mkdir(cache, { recursive: true })
@@ -88,6 +71,7 @@ function tidy(name: string) {
       return at === 0 || (shouted && telling([word.toLowerCase(), 'x']).length > 1) ? lower.charAt(0).toUpperCase() + lower.slice(1) : lower
     })
     .join(' ')
+    .replace(/\b(Sainte?-)(\p{Ll})/gu, (_, saint: string, letter: string) => saint + letter.toUpperCase())
 }
 
 const parts = new Map<string, Part>()
@@ -123,7 +107,15 @@ function readAddresses(csv: string) {
     let part = parts.get(place)
     if (!part) {
       const also = district ? [`${district}e`, ...(fields[cp] === '75116' ? ['75016'] : [])] : former ? [former] : []
-      part = { name: district ? 'Paris' : fields[commune]!, postcode: fields[cp]!, also, insee: fields[code]!, size: 0, streets: new Map(), id: 0 }
+      part = {
+        name: district ? 'Paris' : fields[commune]!,
+        postcode: fields[cp]!,
+        also,
+        insee: fields[code]!,
+        size: 0,
+        streets: new Map(),
+        id: 0,
+      }
       parts.set(place, part)
     }
     part.size++
@@ -140,7 +132,8 @@ function readAddresses(csv: string) {
 }
 
 function spell(key: string) {
-  const care = (name: string) => (/^\p{Lu}/u.test(name) ? 2 : 0) + (/\p{M}/u.test(name.normalize('NFD')) ? 4 : 0) + (/[a-z]/.test(name) ? 1 : 0)
+  const care = (name: string) =>
+    (/^\p{Lu}/u.test(name) ? 2 : 0) + (/\p{M}/u.test(name.normalize('NFD')) ? 4 : 0) + (/[a-z]/.test(name) ? 1 : 0)
   const [best] = [...spellings.get(key)!].sort(([a, seenA], [b, seenB]) => care(b) - care(a) || seenB - seenA)
   return tidy(best![0])
 }
@@ -184,7 +177,8 @@ function createLocator() {
   }
 }
 
-const fameOfTown = (population: number) => Math.min(1, Math.max(0.05, (Math.log10(population) - 2) / 4.3))
+/** 0.7 for a hamlet, 1 for Paris. */
+const fameOfTown = (population: number) => 0.7 + 0.3 * Math.min(1, Math.max(0, (Math.log10(population) - 2) / 4.3))
 
 function townEntries(communes: Awaited<ReturnType<typeof download>>) {
   const entries: Entry[] = []
@@ -222,7 +216,15 @@ function bareStreets(roads: Feature[], locate: ReturnType<typeof createLocator>)
     const part = isInArea([longitude, latitude]) && locate(longitude, latitude)
     const key = wordsOf(tags.name!).join(' ')
     if (!part || !key || part.streets.has(key)) continue
-    entries.set(`${part.postcode} ${part.name} ${key}`, { name: tidy(tags.name!), nicknames: [], part, longitude, latitude, kind: STREET, fame: STREET_FAME })
+    entries.set(`${part.postcode} ${part.name} ${key}`, {
+      name: tidy(tags.name!),
+      nicknames: [],
+      part,
+      longitude,
+      latitude,
+      kind: STREET,
+      fame: STREET_FAME,
+    })
   }
   return [...entries.values()]
 }
@@ -258,106 +260,6 @@ function placeEntries(places: Feature[], locate: ReturnType<typeof createLocator
   })
 }
 
-function build(entries: Entry[]) {
-  const names = [...Map.groupBy(entries, entry => entry.name)].sort(([a], [b]) => (a < b ? -1 : 1))
-  const ordered = names.flatMap(([, same]) => same)
-
-  const namesOfWord = new Map<string, number[]>()
-  const wordsOfName = names.map(([name, same], id) => {
-    const own = new Set(telling(wordsOf(name)))
-    // `Police nationale` is a hundred places: what one of them is called too says nothing of the others.
-    const nicknames = same[0]!.nicknames.filter(nickname => same.every(entry => entry.nicknames.includes(nickname)))
-    for (const word of new Set([...own, ...nicknames.flatMap(nickname => telling(wordsOf(nickname)))])) {
-      const known = namesOfWord.get(word)
-      if (known) known.push(id)
-      else namesOfWord.set(word, [id])
-    }
-    return own
-  })
-  // The words of the towns weigh as well.
-  const words = [...namesOfWord.keys()].sort()
-  const weights = new Map(words.map(word => [word, Math.min(255, Math.round(14 * Math.log2((1.2 * names.length) / namesOfWord.get(word)!.length)))]))
-
-  const encoder = new TextEncoder()
-  const nameTexts = names.map(([name]) => encoder.encode(name))
-  const nameStart = new Uint32Array(names.length + 1)
-  const nameEntry = new Uint32Array(names.length + 1)
-  names.forEach(([, same], at) => {
-    nameStart[at + 1] = nameStart[at]! + nameTexts[at]!.length
-    nameEntry[at + 1] = nameEntry[at]! + same.length
-  })
-  const nameText = new Uint8Array(nameStart[names.length]!)
-  nameTexts.forEach((text, at) => nameText.set(text, nameStart[at]))
-
-  const postings = new ByteWriter()
-  const wordStart = new Uint32Array(words.length + 1)
-  words.forEach((word, at) => {
-    let before = 0
-    for (const name of namesOfWord.get(word)!) {
-      postings.unsigned(name - before)
-      before = name
-    }
-    wordStart[at + 1] = postings.size
-  })
-
-  const suffixCounts = new Map<string, number>()
-  for (const { street } of ordered) for (const { suffix } of street?.houses ?? []) suffixCounts.set(suffix, (suffixCounts.get(suffix) ?? 0) + 1)
-  const suffixes = ['', ...[...suffixCounts].filter(([suffix]) => suffix).sort(([, a], [, b]) => b - a).slice(0, 254).map(([suffix]) => suffix)]
-
-  const housed = Map.groupBy(ordered.entries().filter(([, entry]) => entry.street), ([, entry]) => entry.part)
-  const blocks: Uint8Array[] = []
-  let size = 0
-  const towns = [...parts.values()].map((part, id): Town => {
-    part.id = id
-    const streets = (housed.get(part) ?? []).map(([entry, { street }]) => ({
-      entry,
-      numbers: street!.houses
-        .filter(({ value }) => value > 0)
-        .map(({ value, suffix, longitude, latitude }) => ({
-          value,
-          suffix: Math.max(0, suffixes.indexOf(suffix)),
-          longitude: Math.round(longitude * NUMBER_SCALE),
-          latitude: Math.round(latitude * NUMBER_SCALE),
-        }))
-        .sort((a, b) => a.value - b.value || a.suffix - b.suffix),
-    }))
-    const block = writeNumbers(streets)
-    blocks.push(block)
-    size += block.length
-    const longitudes = streets.flatMap(({ numbers }) => numbers.map(({ longitude }) => longitude / NUMBER_SCALE))
-    const latitudes = streets.flatMap(({ numbers }) => numbers.map(({ latitude }) => latitude / NUMBER_SCALE))
-    const least = (values: number[]) => values.reduce((a, b) => Math.min(a, b), Infinity)
-    const most = (values: number[]) => values.reduce((a, b) => Math.max(a, b), -Infinity)
-    return {
-      name: part.name,
-      postcode: part.postcode,
-      also: part.also,
-      box: longitudes.length ? [least(longitudes), least(latitudes), most(longitudes), most(latitudes)] : [0, 0, 0, 0],
-      numbers: [size - block.length, block.length],
-    }
-  })
-
-  const file = writeIndex({
-    towns,
-    kinds,
-    suffixes,
-    nameText,
-    nameStart,
-    nameWeight: Uint16Array.from(wordsOfName, own => [...own].reduce((sum, word) => sum + weights.get(word)!, 0)),
-    nameEntry,
-    wordText: encoder.encode(words.join('\n')),
-    wordWeight: Uint8Array.from(words, word => weights.get(word)!),
-    wordStart,
-    wordNames: postings.done(),
-    entryTown: Uint16Array.from(ordered, entry => entry.part.id),
-    entryLongitude: Uint16Array.from(ordered, entry => packLongitude(entry.longitude)),
-    entryLatitude: Uint16Array.from(ordered, entry => packLatitude(entry.latitude)),
-    entryKind: Uint8Array.from(ordered, entry => entry.kind),
-    entryFame: Uint8Array.from(ordered, entry => Math.round(entry.fame * 255)),
-  })
-  return { file, blocks, size, names: names.length, words: words.length, towns: towns.length }
-}
-
 const communes = await download()
 const extract = await osmExtract()
 console.log('Adresses…')
@@ -367,11 +269,23 @@ const locate = createLocator()
 const streets = [...parts.values()].flatMap(part =>
   [...part.streets.values()].map((street): Entry => {
     const { longitude, latitude } = centreOf(street.houses)
-    return { name: spell(street.key), nicknames: [], part, longitude, latitude, kind: STREET, fame: STREET_FAME + Math.min(0.1, street.houses.length / 3000), street }
+    return {
+      name: spell(street.key),
+      nicknames: [],
+      part,
+      longitude,
+      latitude,
+      kind: STREET,
+      fame: STREET_FAME + Math.min(0.1, street.houses.length / 3000),
+      street,
+    }
   }),
 )
 console.log('Lieux et rues d’OpenStreetMap…')
-const features = await readFeatures(extract, tags => isNamedRoad(tags) || (('name' in tags || 'brand' in tags) && PLACE_KINDS.some(({ fits }) => fits(tags))))
+const features = await readFeatures(
+  extract,
+  tags => isNamedRoad(tags) || (('name' in tags || 'brand' in tags) && PLACE_KINDS.some(({ fits }) => fits(tags))),
+)
 const [roads, places] = [features.filter(({ tags }) => isNamedRoad(tags)), features.filter(({ tags }) => !isNamedRoad(tags))]
 const entries = [
   ...townEntries(communes),
@@ -379,12 +293,10 @@ const entries = [
   ...bareStreets(roads, locate),
   ...placeEntries(places, locate, new Set(communes.map(({ nom }) => nom))),
 ]
-const { file, blocks, size, ...counts } = build(entries)
+const { places: file, numbers, ...counts } = buildIndex(entries, [...parts.values()], kinds)
 await mkdir(target, { recursive: true })
 await Bun.write(join(target, 'places.bin'), file)
-await Bun.write(join(target, 'numbers.bin'), new Blob(blocks as BlobPart[]))
+await Bun.write(join(target, 'numbers.bin'), numbers)
 const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(1)} Mo`
-console.log(
-  `${entries.length} lieux et rues (${places.length} lieux lus), ${counts.names} noms, ${counts.words} mots, ${counts.towns} communes et codes postaux`,
-)
-console.log(`places.bin : ${megabytes(file.length)}, numbers.bin : ${megabytes(size)}`)
+console.log(`${entries.length} lieux et rues, ${counts.names} noms, ${counts.words} mots, ${parts.size} communes et codes postaux`)
+console.log(`places.bin : ${megabytes(file.length)}, numbers.bin : ${megabytes(numbers.length)}`)

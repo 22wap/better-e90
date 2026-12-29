@@ -61,7 +61,7 @@ const steps = computed(() => {
 })
 
 watch(searching, purpose => map.cover(purpose !== null))
-watch(place, now => (now ? map.overview() : map.follow()), { immediate: true })
+watch(place, chosen => (chosen ? map.overview() : map.follow()), { immediate: true })
 
 let naming: AbortController | undefined
 watch(map.picked, async point => {
@@ -88,40 +88,48 @@ onBeforeUnmount(() => {
   <section>
     <div class="panel">
       <PanelHead @back="stage.goHome">
-        <h1 v-if="destination">Itinéraire en cours</h1>
+        <div v-if="destination" class="goal">
+          <h1>{{ destination.name }}</h1>
+          <p v-if="destination.detail" class="detail">{{ destination.detail }}</p>
+        </div>
         <button v-else type="button" class="field" @click="searching = 'trip'">
           {{ placeholders.trip }}<Search :size="32" :stroke-width="1.75" aria-hidden="true" />
         </button>
       </PanelHead>
 
       <Transition name="content">
-        <div v-if="place" :key="`${place.longitude} ${place.latitude}`" class="content">
-          <h2>{{ place.name }}</h2>
-          <p v-if="place.detail" class="detail">{{ place.detail }}</p>
+        <div v-if="destination" class="content">
           <p v-if="notice" class="notice">{{ notice }}</p>
-          <div v-else class="facts">
-            <p class="time">{{ time.value }}<span class="unit">{{ time.unit }}</span></p>
-            <p class="more"><span>{{ distance }}</span><span>arrivée {{ arrival }}</span></p>
-          </div>
-
-          <template v-if="destination">
-            <ol v-if="!notice" class="steps">
+          <template v-else>
+            <p class="left"><b>{{ time.value }} {{ time.unit }}</b><span>{{ distance }}</span><span>arrivée {{ arrival }}</span></p>
+            <ol class="steps">
               <li v-for="{ step, distance: metres } in steps" :key="step.at">
                 <ManeuverIcon class="arrow" :step="step" small />
                 <span class="road">{{ step.maneuver === 'arrive' ? destination.name : (step.road ?? step.instruction) }}</span>
                 <span class="metres">{{ metres }}</span>
               </li>
             </ol>
-            <div v-if="status !== 'arrived'" class="actions">
-              <BaseButton v-if="status === 'failed'" label="Réessayer" @click="navigation.retry" />
-              <BaseButton label="Arrêter le guidage" @click="navigation.stop" />
-            </div>
           </template>
-          <div v-else class="actions">
+          <div v-if="status !== 'arrived'" class="actions">
             <BaseButton v-if="status === 'failed'" label="Réessayer" @click="navigation.retry" />
-            <button v-else type="button" class="go" @click="go(place)">Y aller</button>
+            <BaseButton label="Arrêter le guidage" @click="navigation.stop" />
           </div>
         </div>
+
+        <div v-else-if="previewed" :key="`${previewed.longitude} ${previewed.latitude}`" class="content preview">
+          <h1>{{ previewed.name }}</h1>
+          <p v-if="previewed.detail" class="detail">{{ previewed.detail }}</p>
+          <p v-if="notice" class="notice">{{ notice }}</p>
+          <template v-else>
+            <p class="time">{{ time.value }}<span class="unit">{{ time.unit }}</span></p>
+            <p class="more"><span>{{ distance }}</span><span>arrivée {{ arrival }}</span></p>
+          </template>
+          <div class="actions">
+            <BaseButton v-if="status === 'failed'" label="Réessayer" @click="navigation.retry" />
+            <button v-else type="button" class="go" @click="go(previewed)">Y aller</button>
+          </div>
+        </div>
+
         <PlaceList v-else class="content places" @pick="pick" @define="name => (searching = name)" />
       </Transition>
     </div>
@@ -143,11 +151,6 @@ onBeforeUnmount(() => {
   border-right: 1px solid var(--line);
   background: var(--background);
   pointer-events: auto;
-}
-h1 {
-  color: var(--text-dim);
-  font-size: var(--type-value);
-  font-weight: 400;
 }
 .field {
   display: flex;
@@ -182,36 +185,49 @@ h1 {
   opacity: 0;
 }
 
-h2 {
-  margin-top: var(--space-2);
-  display: -webkit-box;
-  flex: none;
-  overflow: hidden;
-  font-size: var(--type-title);
-  font-weight: 600;
-  line-height: 1.15;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
+h1,
 .detail {
-  overflow: hidden;
   flex: none;
-  margin-top: var(--space-1);
-  color: var(--text-dim);
-  font-size: 28px;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.facts,
-.notice {
-  flex: none;
-  margin-top: var(--space-3);
+h1 {
+  font-size: var(--type-value);
+  font-weight: 600;
+  line-height: 40px;
+}
+.detail {
+  color: var(--text-dim);
+  font-size: 24px;
+}
+.goal {
+  flex: 1;
+  min-width: 0;
+}
+.preview {
+  padding-top: var(--space-2);
+}
+/* Alone on its panel, a name has room for a second line. */
+.preview h1 {
+  display: -webkit-box;
+  font-size: var(--type-title);
+  line-height: 1.15;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.preview .detail {
+  margin-top: var(--space-1);
+  font-size: 28px;
 }
 .notice {
+  margin-top: var(--space-3);
   color: var(--text-dim);
   font-size: var(--type-value);
 }
 .time {
+  margin-top: var(--space-3);
   font-size: var(--type-figure);
   font-weight: 600;
   line-height: 1;
@@ -221,11 +237,23 @@ h2 {
   font-size: 40px;
   font-weight: 500;
 }
-.more {
+.more,
+.left {
   display: flex;
   gap: var(--space-4);
-  margin-top: var(--space-2);
   font-size: var(--type-value);
+}
+.more {
+  margin-top: var(--space-2);
+}
+.left {
+  flex: none;
+  margin-top: var(--space-2);
+  color: var(--text-dim);
+}
+.left b {
+  color: var(--text);
+  font-weight: 600;
 }
 .actions {
   display: flex;
@@ -249,7 +277,7 @@ h2 {
 .steps {
   flex: 1;
   min-height: 0;
-  margin: var(--space-3) 0;
+  margin: var(--space-2) 0 var(--space-3);
   padding: 0;
   overflow-y: auto;
   border-top: 1px solid var(--line);

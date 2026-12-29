@@ -56,12 +56,9 @@ export const plain = (text: string) =>
 const ordinal = (word: string) => word.replace(/^(\d+)(?:er|ere|e|eme|ieme|nd|nde)$/, '$1e')
 
 /** A word of a plain text as the index knows it: one word, sometimes two. */
-export function fullWords(word: string, first: boolean): string[] {
-  if (first && word === 'r') return ['rue']
-  return (FULL_WORDS[word] ?? ordinal(word)).split(' ')
-}
+export const fullWords = (word: string) => (FULL_WORDS[word] ?? ordinal(word)).split(' ')
 
-export const wordsOf = (text: string) => (plain(text).match(/[a-z0-9]+/g) ?? []).flatMap((word, at) => fullWords(word, at === 0))
+export const wordsOf = (text: string) => (plain(text).match(/[a-z0-9]+/g) ?? []).flatMap(fullWords)
 
 /** The words worth indexing: all of them when all are silent. */
 export function telling(words: string[]) {
@@ -69,18 +66,14 @@ export function telling(words: string[]) {
   return told.length ? told : words
 }
 
-/** Whether a text is a word, or the beginning of one when `typing`, give or take one letter wrong, missing, added or swapped. */
-export function nearlySame(text: string, word: string, typing: boolean) {
-  const same = (from: number, wordFrom: number) =>
-    typing ? word.startsWith(text.slice(from), wordFrom) : text.length - from === word.length - wordFrom && text.endsWith(word.slice(wordFrom))
-  const gap = text.length - word.length
-  if (gap > 1 || (!typing && gap < -1)) return false
-  let at = 0
-  while (at < text.length && text.charCodeAt(at) === word.charCodeAt(at)) at++
-  return (
-    same(at + 1, at + 1) ||
-    same(at + 1, at) ||
-    same(at, at + 1) ||
-    (text[at] === word[at + 1] && text[at + 1] === word[at] && same(at + 2, at + 2))
-  )
+/** Whether a text is a word, or the beginning of one when `typing`, give or take so many letters wrong, missing, added or swapped. */
+export function nearlySame(text: string, word: string, typing: boolean, mistakes: number, at = 0, wordAt = 0): boolean {
+  while (at < text.length && text[at] === word[wordAt]) {
+    at++
+    wordAt++
+  }
+  if (at === text.length) return typing || word.length - wordAt <= mistakes
+  if (!mistakes) return false
+  const next = (step: number, wordStep: number) => nearlySame(text, word, typing, mistakes - 1, at + step, wordAt + wordStep)
+  return next(1, 1) || next(1, 0) || next(0, 1) || (text[at] === word[wordAt + 1] && text[at + 1] === word[wordAt] && next(2, 2))
 }

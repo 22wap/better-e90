@@ -1,5 +1,9 @@
 import { computed } from 'vue'
+import type { SignalValue } from '@e90/protocol'
 import { useSignal } from '../car'
+
+/** km/h under which the clutch may be down for long, and the lever anywhere. */
+const CRAWL = 5
 
 export function useSpeed() {
   return {
@@ -12,10 +16,17 @@ export function useSpeed() {
 }
 
 export function useGear() {
+  const guessed = useSignal('drive.gear')
+  const neutral = useSignal('drive.neutral')
+  const { speed } = useSpeed()
   return {
-    gear: useSignal('drive.gear'),
+    /** The car guesses it from the engine and the wheels: during a change it says neutral. The last one stands until the next, and none is known at a standstill. */
+    gear: computed<SignalValue<'drive.gear'> | null>(before => {
+      if (guessed.value !== 'N' || neutral.value !== false) return guessed.value
+      return speed.value !== null && speed.value > CRAWL ? (before ?? null) : null
+    }),
     reverse: useSignal('drive.reverse'),
-    neutral: useSignal('drive.neutral'),
+    neutral,
     clutch: useSignal('drive.clutchPressed'),
   }
 }

@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useNavigation, type Route } from '.'
-import { useIgnition } from '../car'
+import { useAssistant } from '../assistant'
+import { useDoors, useIgnition } from '../car'
 import { usePosition, useProjection } from '../device'
 import { usePreferences } from '../preferences/preferences'
 import { useStage } from '../stage/stage'
@@ -16,7 +17,9 @@ export function useTripProposal() {
   const { destination, start, roadTo } = useNavigation()
   const { position } = usePosition()
   const { terminal, on, awake } = useIgnition()
+  const { boot, rearRight } = useDoors()
   const { shown: phoneOnTop } = useProjection()
+  const { open: assistantOpen } = useAssistant()
   const { phase, mode, movement } = useStage()
   const preferences = usePreferences()
 
@@ -44,11 +47,13 @@ export function useTripProposal() {
   })
   const startsAlone = computed(() => preferences.tripProposal === 'start')
 
+  /** At a standstill, these two open where the card stands. And whoever loads the car is not leaving yet. */
+  const clear = computed(() => mode.value === 'drive' || (boot.value !== true && rearRight.value !== true))
+
   const input = (): ProposalInput => ({
-    lit: phase.value !== 'off',
     ignition: terminal.value === null ? null : on.value,
     parked: movement.value === 'parked',
-    visible: awake.value && phase.value === 'home' && mode.value !== 'plan' && !phoneOnTop.value,
+    visible: awake.value && phase.value === 'home' && mode.value !== 'plan' && clear.value && !phoneOnTop.value && !assistantOpen.value,
     guided: destination.value !== null,
     way: way.value,
     startsAlone: startsAlone.value,
@@ -82,7 +87,7 @@ export function useTripProposal() {
   return {
     proposal,
     /** Said for a moment after the trip has started. Not when rolling: the guidance takes the place at once. */
-    confirmed: computed(() => (destination.value && mode.value !== 'drive' ? started.value : null)),
+    confirmed: computed(() => (destination.value && mode.value !== 'drive' && clear.value ? started.value : null)),
     road,
     startsAlone,
     accept() {

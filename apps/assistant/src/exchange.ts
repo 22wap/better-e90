@@ -81,23 +81,21 @@ export function createExchange(service: Service, screen: Screen) {
 
   function start({ instructions, tools, aloud }: Extract<AssistantRequest, { type: 'start' }>) {
     if (!service.key) return fail('notConfigured')
+    const format = { type: 'audio/pcm', rate: ASSISTANT_SAMPLE_RATE }
+    const session = {
+      type: 'realtime',
+      instructions,
+      tools: tools.map(tool => ({ type: 'function', ...tool })),
+      output_modalities: [aloud ? 'audio' : 'text'],
+      max_output_tokens: LONGEST_ANSWER_TOKENS,
+      audio: {
+        input: { format, noise_reduction: { type: 'far_field' }, turn_detection: { type: 'semantic_vad', eagerness: 'high' } },
+        output: { format, voice: service.voice },
+      },
+    }
     socket = new WebSocket(`${service.url.replace('http', 'ws')}/realtime?model=${service.model}`, { headers: authorization(service) })
     patience = setTimeout(() => fail('offline'), CONNECT_TIMEOUT_MS)
-    socket.onopen = () => {
-      const format = { type: 'audio/pcm', rate: ASSISTANT_SAMPLE_RATE }
-      const session = {
-        type: 'realtime',
-        instructions,
-        tools: tools.map(tool => ({ type: 'function', ...tool })),
-        output_modalities: [aloud ? 'audio' : 'text'],
-        max_output_tokens: LONGEST_ANSWER_TOKENS,
-        audio: {
-          input: { format, noise_reduction: { type: 'far_field' }, turn_detection: { type: 'semantic_vad', eagerness: 'high' } },
-          output: { format, voice: service.voice },
-        },
-      }
-      socket!.send(JSON.stringify({ type: 'session.update', session }))
-    }
+    socket.onopen = () => socket!.send(JSON.stringify({ type: 'session.update', session }))
     socket.onmessage = ({ data }) => receive(JSON.parse(data as string) as ServiceEvent)
     socket.onclose = () => void (over || (ready ? fail('failed') : explain()))
   }

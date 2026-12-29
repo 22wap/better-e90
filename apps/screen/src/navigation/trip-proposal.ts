@@ -4,8 +4,6 @@ import type { Place } from './types'
 export type Usual = 'home' | 'work'
 
 export type ProposalInput = {
-  /** The display is on. */
-  lit: boolean
   /** null while the car does not say. */
   ignition: boolean | null
   /** Not driving yet. */
@@ -39,34 +37,12 @@ export function usualWay(here: Spot, home: Spot, work: Spot): Usual | null {
   return metres(here, work) < near ? 'home' : null
 }
 
-/**
- * Proposes one trip per start. A start is the display lighting up or the ignition coming on, whichever is first:
- * the other one, later, belongs to the same start.
- */
+/** Proposes one trip per start: the ignition coming on, or already on when the screen wakes up. */
 export function createTripProposal(accept: (to: Usual) => void) {
   /** Nothing was answered yet since this start. */
   let open = false
   let proposal: Proposal | null = null
-  let lit = false
   let ignition = false
-  /** The ignition was on since this start: on again, it is another one. */
-  let ignited = false
-  let started = false
-
-  function detectStart(input: ProposalInput) {
-    const lights = input.lit && !lit
-    const ignites = input.ignition === true && !ignition
-    lit = input.lit
-    // A lost link says nothing of the ignition.
-    ignition = input.ignition ?? ignition
-    if ((ignites && (ignited || !started)) || (lights && (!ignition || !started))) {
-      started = true
-      open = true
-      proposal = null
-      ignited = false
-    }
-    ignited ||= ignition
-  }
 
   function close() {
     open = false
@@ -76,7 +52,10 @@ export function createTripProposal(accept: (to: Usual) => void) {
   return {
     /** Call it when anything changes, and when the proposal runs out. `now` in milliseconds. */
     update(input: ProposalInput, now: number): Proposal | null {
-      detectStart(input)
+      if (input.ignition && !ignition) open = true
+      // A lost link says nothing of the ignition.
+      ignition = input.ignition ?? ignition
+      if (!ignition) close()
       if (!open) return null
       if (input.guided) close()
       // Something else covers it: it comes back whole afterwards.

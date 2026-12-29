@@ -14,7 +14,7 @@ export type Token = {
 export type HouseNumber = { value: number; suffix: string | null }
 export type Query = { tokens: Token[]; number: HouseNumber | null }
 
-const HOUSE_NUMBER = /(?<![a-z0-9])(\d{1,4})(?:\s*(bis|ter|quater|quinquies|[a-df-h]))?(?![a-z0-9'’])/g
+const HOUSE_NUMBER = /(?<![a-z0-9])(\d{1,4})(?:\s*(bis|ter|quater|quinquies|[a-df-h])|([tq]))?(?![a-z0-9'’])/g
 /** `75`, `932`: a postcode being typed, when it comes last. */
 const POSTCODE_START = /^(75|77|78|91|92|93|94|95)\d{0,3}$/
 const SHORT_SUFFIXES: Record<string, string> = { b: 'bis', t: 'ter', q: 'quater' }
@@ -38,13 +38,15 @@ export const sameSuffix = (asked: string, known: string) => (SHORT_SUFFIXES[aske
 export function readQuery(text: string): Query {
   const asked = plain(text)
   const spans = [...asked.matchAll(/[a-z0-9]+/g)].map(match => ({ word: match[0], at: match.index }))
-  const afterParis = (at: number) => /paris\s+$/.test(asked.slice(0, at))
-  const endsAsPostcode = ({ word, at }: { word: string; at: number }) =>
-    at > 0 && at + word.length === asked.trimEnd().length && POSTCODE_START.test(word)
+  const isLast = ({ word, at }: { word: string; at: number }) => at + word.length === asked.trimEnd().length
+  const isDistrict = (span: { word: string; at: number }) =>
+    isLast(span) && /paris\s+$/.test(asked.slice(0, span.at)) && Number(span.word) <= 20
+  const endsAsPostcode = (span: { word: string; at: number }) => span.at > 0 && isLast(span) && POSTCODE_START.test(span.word)
 
-  const house = [...asked.matchAll(HOUSE_NUMBER)].find(
-    match => !afterParis(match.index) && !endsAsPostcode({ word: match[0], at: match.index }),
-  )
+  const house = [...asked.matchAll(HOUSE_NUMBER)].find(match => {
+    const span = { word: match[0], at: match.index }
+    return !isDistrict(span) && !endsAsPostcode(span)
+  })
   const houseEnd = house ? house.index + house[0].length : 0
 
   const tokens: Token[] = []
@@ -54,20 +56,24 @@ export function readQuery(text: string): Query {
     if (house && at >= house.index && at < houseEnd) {
       // `8 rue du 8 mai`: the second one belongs to the name.
       const again = spans.some(other => other.at >= houseEnd && other.word === house[1])
-      if (at === house.index && !again) tokens.push({ ...token, text: house[1]!, others: otherNumbers(house[1]!), typing: false, number: true })
+      if (at === house.index && !again)
+        tokens.push({ ...token, text: house[1]!, others: otherNumbers(house[1]!), typing: false, number: true })
       return
     }
     if (/^\d+$/.test(word)) {
-      if (afterParis(at) && Number(word) <= 20) return void tokens.push({ ...token, text: `${word}e`, typing: false, town: true })
+      if (isDistrict({ word, at })) return void tokens.push({ ...token, text: `${word}e`, typing: false, town: true })
       if (word.length === 5 || endsAsPostcode({ word, at })) return void tokens.push({ ...token, town: true })
       return void tokens.push({ ...token, others: otherNumbers(word) })
     }
-    const full = fullWords(word, !tokens.some(other => !other.number))
+    const isFirst = !tokens.some(other => !other.number)
+    const full = isFirst && word === 'r' ? ['rue'] : fullWords(word)
     if (full.length > 1) return void tokens.push(...full.map(part => ({ ...token, text: part, typing: false })))
     const glued = [spans[index - 1], spans[index]].map((left, side) => left && `${left.word}${spans[index + side]?.word ?? ''}`)
     const unglued = word.replace(/^(la|le|l|d)/, '')
+    // An abbreviation, or the beginning of something else.
+    if (!typing) token.text = full[0]!
     token.others = [
-      ...(full[0] === word ? [] : full),
+      ...(typing && full[0] !== word ? full : []),
       ...glued.filter(other => other !== undefined && other !== word && !/\d/.test(other)),
       ...(unglued !== word && unglued.length >= SHORTEST_UNGLUED ? [unglued] : []),
       ...otherNumbers(word),
@@ -80,5 +86,5 @@ export function readQuery(text: string): Query {
   const told = tokens.filter(token => !isSilent(token.text))
   // `la` alone may become `la défense`.
   const kept = told.some(token => !token.number) ? told : tokens
-  return { tokens: kept, number: house ? { value: Number(house[1]), suffix: house[2] ?? null } : null }
+  return { tokens: kept, number: house ? { value: Number(house[1]), suffix: house[2] ?? house[3] ?? null } : null }
 }

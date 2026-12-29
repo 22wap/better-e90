@@ -2,11 +2,17 @@ import type { Tags } from './osm-reader'
 
 export type PlaceKind = { label: string; also?: string[]; fame: number; fits(tags: Tags): boolean }
 
-const has = (key: string, ...values: string[]) => (tags: Tags) => (values.length ? values.includes(tags[key] ?? '') : key in tags)
+const has =
+  (key: string, ...values: string[]) =>
+  (tags: Tags) =>
+    values.length ? values.includes(tags[key] ?? '') : key in tags
 const kind = (label: string, fame: number, fits: PlaceKind['fits'], ...also: string[]): PlaceKind => ({ label, fame, fits, also })
 
 /** Worth a drive. The others would double the size of the address book. */
-const SHOPS = 'sports outdoor electronics computer variety_store toys baby_goods books musical_instrument motorcycle bicycle boat'.split(' ')
+const SHOPS = [
+  ...'farm sports outdoor electronics computer variety_store toys baby_goods books'.split(' '),
+  ...'musical_instrument motorcycle bicycle boat'.split(' '),
+]
 
 /** Which places of OpenStreetMap can be a destination, how they are called, and how much they matter (0..1). The first that fits wins. */
 export const PLACE_KINDS: PlaceKind[] = [
@@ -35,7 +41,7 @@ export const PLACE_KINDS: PlaceKind[] = [
   kind('Tribunal', 0.5, has('amenity', 'courthouse')),
   kind('Université', 0.55, has('amenity', 'university'), 'fac', 'campus'),
   kind('Enseignement supérieur', 0.45, has('amenity', 'college'), 'école'),
-  kind('École', 0.3, has('amenity', 'school'), 'collège', 'lycée'),
+  kind('École', 0.2, has('amenity', 'school'), 'collège', 'lycée'),
   kind('Crèche', 0.2, has('amenity', 'kindergarten', 'childcare'), 'maternelle'),
   kind('Police', 0.4, has('amenity', 'police'), 'commissariat', 'gendarmerie'),
   kind('Pompiers', 0.3, has('amenity', 'fire_station'), 'caserne'),
@@ -82,6 +88,12 @@ export const PLACE_KINDS: PlaceKind[] = [
   kind('Tour', 0.5, tags => tags.man_made === 'tower' || (tags['building:levels'] !== undefined && Number(tags['building:levels']) >= 15)),
   kind('Entreprise', 0.15, has('office', 'company')),
   kind('Monument', 0.4, tags => 'wikidata' in tags && ('building' in tags || 'historic' in tags) && tags.historic !== 'memorial'),
+]
+
+/** Words that only say what a place is: `sacré-cœur` is nearly the whole name of the `basilique du Sacré-Cœur`. */
+export const TYPE_WORDS = [
+  ...'abbaye basilique cathedrale chapelle collegiale complexe conservatoire domaine espace groupe palais salle station'.split(' '),
+  ...'rue avenue boulevard place allee chemin route impasse square cours quai passage sente sentier ruelle villa'.split(' '),
 ]
 
 const ROADS = 'motorway trunk primary secondary tertiary unclassified residential living_street pedestrian service'.split(' ')

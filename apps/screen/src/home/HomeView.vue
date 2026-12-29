@@ -5,14 +5,14 @@ import NowPlaying from '../apps/media/NowPlaying.vue'
 import { useCar, useFuel, useIgnition, useSpeed } from '../car'
 import GuidancePanel from '../navigation/GuidancePanel.vue'
 import TripProposal from '../navigation/TripProposal.vue'
-import { useStage } from '../stage/stage'
+import { TRANSITION_MS, useStage } from '../stage/stage'
 import { formatNumber } from '../ui/format'
 import ReadingStrip from './ReadingStrip.vue'
 import RevLine from './RevLine.vue'
 import SpeedFigures from './SpeedFigures.vue'
 import Telltales from './Telltales.vue'
 
-const { mode, moving } = useStage()
+const { mode, movement, moving } = useStage()
 const { status } = useCar()
 const { awake } = useIgnition()
 const { displayed: speed } = useSpeed()
@@ -24,7 +24,7 @@ const silence = computed(() => {
   if (status.value === 'connecting') return 'Pas de liaison avec la voiture'
   return awake.value ? null : 'Voiture endormie'
 })
-const standing = computed(() => mode.value === 'showroom' && speed.value !== null && speed.value < 1)
+const standing = computed(() => movement.value === 'parked' && speed.value !== null && speed.value < 1)
 
 /** As long as the glide of `.resizing`. */
 const RESIZE_MS = 500
@@ -41,9 +41,14 @@ watch(enlarged, () => {
 })
 onScopeDispose(() => clearTimeout(timer))
 
-/** Between the two places of the `.way` column. */
-const crossing = ref(false)
-watch(mode, (now, before) => (crossing.value = (now === 'drive') !== (before === 'drive')))
+/** What the `.way` column holds and where it stands: it changes halfway through a glide, unseen, and never passes over the car. */
+const rolling = ref(mode.value === 'drive')
+watch([mode, moving], (_, __, onCleanup) => {
+  const settle = () => (rolling.value = mode.value === 'drive')
+  if (!moving.value) return settle()
+  const halfway = setTimeout(settle, TRANSITION_MS / 2)
+  onCleanup(() => clearTimeout(halfway))
+})
 
 /** On the element itself: the one that leaves must not jump to the other side. */
 const musicSide = computed(() => (mode.value === 'showroom' ? 'left' : 'right'))
@@ -85,10 +90,10 @@ const bandWidth = computed(() => (mode.value !== 'drive' ? FULL_WIDTH : enlarged
 
     <Telltales class="telltales glides" :class="{ absent: mode === 'plan' }" />
     <!-- One column. Rolling: guidance, then the danger ahead. At a standstill they have nothing to say: at most a trip is proposed, beside the car. -->
-    <div class="way glides" :class="{ absent: mode === 'plan', crossing: moving && crossing }">
-      <GuidancePanel class="rolling" />
+    <div class="way" :class="{ rolling, unseen: mode === 'plan' || rolling !== (mode === 'drive') }">
+      <GuidancePanel v-if="rolling" />
       <TripProposal />
-      <DangerNotice class="rolling" />
+      <DangerNotice v-if="rolling" />
     </div>
     <Transition name="music" mode="out-in">
       <div :key="musicSide" class="music glides" :class="[musicSide, { absent: mode === 'plan' }]"><NowPlaying /></div>
@@ -201,27 +206,17 @@ const bandWidth = computed(() => (mode.value !== 'drive' ? FULL_WIDTH : enlarged
   width: 560px;
   transform: translateX(1336px);
 }
-.drive .way {
+.way.rolling {
   transform: translateX(128px);
 }
-.home:not(.drive) .rolling {
-  display: none;
+.way.unseen {
+  visibility: hidden;
+  opacity: 0;
 }
-/* It changes place and content halfway, unseen: it never passes over the car. */
-.way.crossing {
-  animation: pass-unseen var(--glide) linear;
+.gliding .way {
   transition:
-    transform 0s calc(var(--glide) / 2),
-    visibility 0s calc(var(--glide) / 2);
-}
-.crossing .rolling {
-  transition: display 0s calc(var(--glide) / 2) allow-discrete;
-}
-@keyframes pass-unseen {
-  30%,
-  70% {
-    opacity: 0;
-  }
+    opacity var(--calm) ease-out,
+    visibility var(--calm);
 }
 
 .music {
@@ -235,15 +230,15 @@ const bandWidth = computed(() => (mode.value !== 'drive' ? FULL_WIDTH : enlarged
   right: 24px;
 }
 /* Down to the edge, just above the credit of the map. */
-.drive .music {
+.drive .music.right {
   transform: translateY(78px);
 }
-.music-enter-active,
-.music-leave-active {
+/* From one side to the other it does not glide: it goes, and comes back once the strip has made room. */
+.music.music-enter-active,
+.music.music-leave-active {
   transition: opacity var(--calm);
 }
-/* Once the strip has made room. */
-.gliding .music-enter-active {
+.gliding .music.music-enter-active {
   transition-delay: 0.4s;
 }
 .music-enter-from,

@@ -43,6 +43,7 @@ const away = ({ longitude, latitude }: Place) =>
             :aside="away(place)"
             @click="emit('pick', place)"
           />
+          <p class="source">Adresses : Base Adresse Nationale</p>
         </template>
       </div>
     </div>
@@ -101,6 +102,11 @@ input::placeholder {
 .empty {
   padding: var(--space-3) var(--space-1);
   color: var(--text-dim);
+}
+.source {
+  padding: var(--space-2) var(--space-1);
+  color: var(--text-dim);
+  font-size: 20px;
 }
 .keys {
   right: 0;

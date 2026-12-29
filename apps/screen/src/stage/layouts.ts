@@ -48,9 +48,6 @@ export const layouts: Record<HomeMode, Layout> = {
   },
 }
 
-/** Parked with somewhere to go: the guidance takes the corner, the map comes down below it to show the way out. */
-export const guidedShowroom: Layout = { ...layouts.showroom, mapY: 200, mapWidth: 760, mapHeight: 560, mapOpacity: 0.85, focusX: 1660, focusY: 410 }
-
 /** Share of the ellipse where the map can still be made out, and where the readings cover it beside the car. */
 const SEEN = 0.85
 const READINGS_TOP = 614

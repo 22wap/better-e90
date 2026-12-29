@@ -2,8 +2,8 @@ import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { usePosition } from '../device'
 import { useNavigation, type Place } from '../navigation'
 
-/** Long enough not to ask at each letter. */
-const TYPING_PAUSE_MS = 250
+/** The answer comes from on board: only two letters typed at once are worth waiting for. */
+const TYPING_PAUSE_MS = 40
 
 /** Places as one types. The previous ones stay until the next come. */
 export function usePlaceSearch() {

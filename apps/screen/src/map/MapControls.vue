@@ -60,6 +60,11 @@ function turn() {
   border-top: 1px solid var(--background);
   border-radius: 0;
 }
+/* The icon alone fades: the block stays whole. */
+.controls > :disabled {
+  color: rgb(163 157 149 / 0.4);
+  opacity: 1;
+}
 .controls-enter-active,
 .controls-leave-active {
   /* The tap that brings them must not press the one that comes under the finger. */

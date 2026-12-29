@@ -1,10 +1,9 @@
 import { computed, inject, onScopeDispose, reactive, readonly, ref, shallowRef, watch, type ComputedRef, type InjectionKey, type Ref, type ShallowRef } from 'vue'
 import { useDisplay } from '../device'
 import { useCar, useHandbrake, useIgnition, useSpeed } from '../car'
-import { useNavigation } from '../navigation'
 import { usePreferences } from '../preferences/preferences'
 import { bootFrame, type BootFrame } from './boot'
-import { bootLayout, guidedShowroom, layouts, mix, type HomeMode, type Layout } from './layouts'
+import { bootLayout, layouts, mix, type HomeMode, type Layout } from './layouts'
 import { createMovement, type Movement } from './movement'
 
 export type AppName = 'media' | 'data' | 'settings'
@@ -63,7 +62,6 @@ export function createStage(): Stage {
   const { status } = useCar()
   const { on: ignition } = useIgnition()
   const { on: lit } = useDisplay()
-  const { destination } = useNavigation()
   const preferences = usePreferences()
 
   const detector = createMovement()
@@ -80,16 +78,15 @@ export function createStage(): Stage {
   const revealed = ref(false)
   const phase = computed<Phase>(() => (!lit.value ? 'off' : boot.value ? 'boot' : app.value ? 'app' : 'home'))
   const mode = computed(() => homeMode(movement.value, planning.value))
-  const placement = computed(() => (mode.value === 'showroom' && destination.value ? guidedShowroom : layouts[mode.value]))
 
   const listeners = new Set<(layout: Readonly<Layout>) => void>()
-  const layout: Layout = { ...placement.value }
+  const layout: Layout = { ...layouts[mode.value] }
   const from: Layout = { ...layout }
   const moving = ref(false)
   let startedAt = 0
   let carIsReady = false
   let askedAt = 0
-  let bootEnd = placement.value
+  let bootEnd: HomeMode = 'showroom'
   let frame = 0
 
   const publish = () => listeners.forEach(listener => listener(layout))
@@ -103,7 +100,7 @@ export function createStage(): Stage {
 
   function glide(now: number) {
     const progress = Math.min(1, (now - startedAt) / TRANSITION_MS)
-    mix(from, placement.value, ease(progress), layout)
+    mix(from, layouts[mode.value], ease(progress), layout)
     publish()
     moving.value = progress < 1
     frame = moving.value ? requestAnimationFrame(glide) : 0
@@ -113,15 +110,15 @@ export function createStage(): Stage {
     if (!carIsReady && now - askedAt < CAR_WAIT_MS) startedAt = now
     const next = bootFrame((now - startedAt) / 1000)
     // Chosen once and for all when the car starts to settle: it goes straight to its place, even when already driving.
-    if (next.settle === 0) bootEnd = placement.value
-    mix(bootLayout, bootEnd, ease(next.settle), layout)
+    if (next.settle === 0) bootEnd = mode.value
+    mix(bootLayout, layouts[bootEnd], ease(next.settle), layout)
     layout.badge = next.badge
     layout.carOpacity = next.car
     publish()
     revealed.value = next.revealed
     boot.value = next.done ? null : next
     if (!next.done) frame = requestAnimationFrame(start)
-    // The place to be may have changed in the meantime.
+    // The mode may have changed in the meantime.
     else glideHome()
   }
 
@@ -154,7 +151,7 @@ export function createStage(): Stage {
     if (now === 'rolling') planning.value = false
   })
 
-  watch(placement, () => {
+  watch(mode, () => {
     if (!boot.value) glideHome()
   })
 

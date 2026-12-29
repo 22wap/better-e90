@@ -4,8 +4,8 @@ import { shallowRef, watch } from 'vue'
 
 const props = defineProps<{ src: string | null }>()
 
-/** The phone sends the title first and the cover a little later: until then the one before stays, rather than an empty square. */
-const PATIENCE_MS = 1500
+/** Past this, a cover slow to come leaves its place to none: the one before belongs to another song. */
+const PATIENCE_MS = 2000
 
 /** undefined: not known yet. */
 const shown = shallowRef<string | null>()
@@ -21,15 +21,17 @@ async function isDrawable(src: string) {
 
 watch(
   () => props.src,
-  async (src, before, onCleanup) => {
-    if (!src && !before) shown.value = null
+  async (src, _, onCleanup) => {
+    if (!src) {
+      shown.value = null
+      return
+    }
     const patience = setTimeout(() => (shown.value = null), PATIENCE_MS)
     let wanted = true
     onCleanup(() => {
       wanted = false
       clearTimeout(patience)
     })
-    if (!src) return
     const drawable = await isDrawable(src)
     if (!wanted) return
     clearTimeout(patience)

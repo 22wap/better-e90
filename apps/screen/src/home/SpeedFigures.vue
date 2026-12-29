@@ -12,15 +12,16 @@ const { displayed: speed } = useSpeed()
 const { gear } = useGear()
 const rpm = useSteadyRpm()
 const place = computed(() => (mode.value !== 'drive' ? 'standing' : enlarged ? 'large' : 'small'))
+const shown = computed(() => formatNumber(speed.value))
 </script>
 
 <!--
   The speed goes from the top left corner to the bottom of the map. What goes with it stands under it here, beside it there: it fades from one to the other.
-  Nothing depends on how many digits there are.
+  What stands beside it keeps the same distance whatever the number of digits.
 -->
 <template>
-  <div :class="place">
-    <p class="speed glides">{{ formatNumber(speed) }}</p>
+  <div :class="place" :style="{ '--digits': shown.length }">
+    <p class="speed glides">{{ shown }}</p>
     <div class="under glides" :class="{ absent: place !== 'standing' }">
       <p class="unit">km/h</p>
       <p class="row">
@@ -49,8 +50,9 @@ const place = computed(() => (mode.value !== 'drive' ? 'standing' : enlarged ? '
   font-weight: 500;
   transform: translate(121px, 6px);
 }
+/* From the top of the labels to the foot of the values, one row of them or two. */
 .small .speed {
-  transform: translate(124px, 608px) scale(0.42);
+  transform: translate(125px, 616px) scale(0.375);
 }
 .large .speed {
   transform: translate(120px, 532px) scale(0.9);
@@ -82,17 +84,24 @@ const place = computed(() => (mode.value !== 'drive' ? 'standing' : enlarged ? '
   text-align: right;
 }
 
+.beside {
+  /* Where the last digit ends, and a little more. */
+  --x: calc(140px + var(--digits) * 78.2px);
+}
+.small .beside {
+  --x: calc(138px + var(--digits) * 32.6px);
+}
 .gear.beside {
   font-size: 56px;
-  transform: translate(376px, 556px);
+  transform: translate(var(--x), 556px);
 }
 .unit.beside {
-  transform: translate(376px, 652px);
+  transform: translate(var(--x), 652px);
 }
 .small .gear.beside {
-  transform: translate(250px, 616px) scale(0.66);
+  transform: translate(var(--x), 621px) scale(0.6);
 }
 .small .unit.beside {
-  transform: translate(250px, 656px) scale(0.84);
+  transform: translate(var(--x), 655px) scale(0.84);
 }
 </style>

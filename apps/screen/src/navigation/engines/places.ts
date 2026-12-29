@@ -3,6 +3,7 @@ import type { Place, PlaceFinder, Point } from '../types'
 import { geoplateforme } from './geoplateforme'
 import { onboard } from './onboard'
 import { isInArea } from './onboard/format'
+import { plain } from './onboard/text'
 
 const KEPT = 8
 const SAME_PLACE_METRES = 150
@@ -37,8 +38,12 @@ async function complete<Answer>(ask: (signal: AbortSignal) => Promise<Answer>, s
 const isSame = (a: Place, b: Place) =>
   a.name.toLowerCase() === b.name.toLowerCase() && metresBetween([a.longitude, a.latitude], [b.longitude, b.latitude]) < SAME_PLACE_METRES
 
-const merge = (first: Place[], then: Place[]) =>
-  [...first, ...then.filter(place => !first.some(other => isSame(place, other)))].slice(0, KEPT)
+/** What bears exactly the name asked for comes first: `marseille` is the town before any `hôtel de Marseille`. */
+function merge(text: string, first: Place[], then: Place[]) {
+  const all = [...first, ...then.filter(place => !first.some(other => isSame(place, other)))]
+  const isExact = ({ name }: Place) => plain(name) === plain(text.trim())
+  return [...all.filter(isExact), ...all.filter(place => !isExact(place))].slice(0, KEPT)
+}
 
 /** The address book on board. The network only completes it: a place out of the area, or one the book is not sure of. */
 export const places: PlaceFinder = {
@@ -49,7 +54,7 @@ export const places: PlaceFinder = {
     if ((book.sure && (!near || isInArea(near))) || !isOnline()) return book.places
     await pause(signal)
     const online = await complete(limited => geoplateforme.find(text, near, limited), signal)
-    return merge(online ?? [], book.places)
+    return merge(text, online ?? [], book.places)
   },
 
   async describe(point: Point, signal: AbortSignal) {
@@ -58,7 +63,12 @@ export const places: PlaceFinder = {
     const [longitude, latitude] = point
     return (
       known ??
-      (await complete(limited => geoplateforme.describe(point, limited), signal)) ?? { name: 'Point sur la carte', detail: null, longitude, latitude }
+      (await complete(limited => geoplateforme.describe(point, limited), signal)) ?? {
+        name: 'Point sur la carte',
+        detail: null,
+        longitude,
+        latitude,
+      }
     )
   },
 }
