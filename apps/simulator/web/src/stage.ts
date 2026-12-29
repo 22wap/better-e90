@@ -3,8 +3,8 @@ import { byId, press, setText } from './dom'
 const WIDTH = 1920
 const HEIGHT = 720
 const RETRY_MS = 2000
-/** Height kept for the simulator below the screen, unless the screen would become unreadable. */
-const BENCH_HEIGHT = 300
+/** Height kept for the table below the screen, unless the screen would become unreadable. */
+const BENCH_HEIGHT = 240
 const MIN_SCALE = 0.4
 
 const sidePadding = (element: HTMLElement) => {
@@ -18,6 +18,7 @@ export function stage(address: URL) {
   const viewport = container.querySelector<HTMLElement>('.viewport')!
   const caption = container.querySelector<HTMLElement>('.caption')!
   const bench = byId('bench')
+  const quick = byId('quick')
   const frame = byId<HTMLIFrameElement>('screen')
   const absent = byId('absent')
   const real = byId<HTMLButtonElement>('real')
@@ -26,17 +27,18 @@ export function stage(address: URL) {
 
   /** The largest whole screen that fits: its shape never changes and nothing is ever cut. */
   const fit = () => {
-    const bezel = viewport.offsetWidth - viewport.clientWidth
-    const around = sidePadding(container) + bezel
+    const bezelWidth = viewport.offsetWidth - viewport.clientWidth
+    const bezelHeight = viewport.offsetHeight - viewport.clientHeight
+    const around = sidePadding(container) + bezelWidth
     const top = viewport.getBoundingClientRect().top + window.scrollY
     const byWidth = (container.clientWidth - around) / WIDTH
-    const byHeight = Math.max(MIN_SCALE, (window.innerHeight - top - bezel - BENCH_HEIGHT) / HEIGHT)
+    const byHeight = Math.max(MIN_SCALE, (window.innerHeight - top - bezelHeight - quick.offsetHeight - BENCH_HEIGHT) / HEIGHT)
     const roomForActualSize = bench.clientWidth - sidePadding(bench) - around >= WIDTH
     const showActualSize = actualSize && roomForActualSize
     const scale = showActualSize ? 1 : Math.min(1, byWidth, byHeight)
     viewport.style.width = `${WIDTH * scale}px`
     viewport.style.height = `${HEIGHT * scale}px`
-    caption.style.width = `${WIDTH * scale + bezel}px`
+    caption.style.width = `${WIDTH * scale + bezelWidth}px`
     frame.style.transform = `scale(${scale})`
     bench.classList.toggle('actualSize', showActualSize)
     press(real, showActualSize)
@@ -44,7 +46,9 @@ export function stage(address: URL) {
     real.title = roomForActualSize ? 'Taille réelle' : 'Fenêtre trop petite pour la taille réelle : utilisez « Ouvrir seul »'
     setText(byId('zoom'), `${Math.round(scale * 100)} %`)
   }
-  new ResizeObserver(fit).observe(container)
+  const watcher = new ResizeObserver(fit)
+  watcher.observe(container)
+  watcher.observe(quick)
   window.addEventListener('resize', fit)
 
   real.addEventListener('click', () => {

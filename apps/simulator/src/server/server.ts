@@ -1,13 +1,13 @@
-import { PROTOCOL_VERSION, type CarMessage, type ScreenMessage } from '@e90/protocol'
-import type { ServerWebSocket } from 'bun'
+import type { CommandResult } from '@e90/protocol'
 import { Engine, STEP_SECONDS } from '../engine/engine'
 import { systems } from '../engine/systems'
+import { DeviceFeed } from '../headunit/feed'
+import { HeadUnit } from '../headunit/head-unit'
 import { ScenarioPlayer } from '../scenario/player'
 import type { Scenario } from '../scenario/scenario'
 import type { PanelMessage, SimulatorMessage } from './control'
+import { Endpoint, type Door, type Socket } from './endpoint'
 import { Feed, noFaults } from './feed'
-
-type Client = { role: 'screen'; feed: Feed } | { role: 'panel' }
 
 const PANEL_HZ = 10
 /** After a long stall (laptop asleep), skip the lost time instead of simulating it all at once. */
@@ -17,23 +17,40 @@ const MAX_PACE = 60
 export function startServer(port: number, scenarios: Record<string, Scenario>) {
   const engine = new Engine(systems)
   const player = new ScenarioPlayer(engine, scenarios)
-  const screens = new Set<ServerWebSocket<Client>>()
-  const panels = new Set<ServerWebSocket<Client>>()
+  const headUnit = new HeadUnit()
+  const panels = new Set<Socket>()
   let faults = noFaults()
   let pace = 1
 
   const toPanels = (message: SimulatorMessage) => panels.forEach(panel => panel.send(JSON.stringify(message)))
-  const toScreen = (screen: ServerWebSocket<Client>, message: CarMessage) => {
-    const send = () => void (screen.readyState === WebSocket.OPEN && screen.send(JSON.stringify(message)))
-    if (faults.latencyMs) setTimeout(send, faults.latencyMs)
-    else send()
-  }
 
-  function runCommand(from: 'screen' | 'panel', name: string, args: unknown) {
-    const result = engine.command(name, args)
-    toPanels({ type: 'command', from, name, args, result })
+  function log(from: 'screen' | 'panel', to: 'car' | 'headUnit', name: string, args: unknown, result: CommandResult) {
+    toPanels({ type: 'command', from, to, name, args, result })
     return result
   }
+
+  const carEndpoint = new Endpoint(
+    'Voiture simulée',
+    () => {
+      const feed = new Feed()
+      return now => {
+        const values = feed.next(engine, faults, now)
+        return values && { type: 'signals', values }
+      }
+    },
+    (name, args) => log('screen', 'car', name, args, engine.command(name, args)),
+  )
+  const deviceEndpoint = new Endpoint(
+    'Poste simulé',
+    () => {
+      const feed = new DeviceFeed()
+      return now => {
+        const state = feed.next(headUnit.state, now)
+        return state && { type: 'state', state }
+      }
+    },
+    (name, args) => log('screen', 'headUnit', name, args, headUnit.command(name, args)),
+  )
 
   /** Scenario files are written by hand: a mistake in one must not stop the car. */
   function advanceScenario() {
@@ -54,7 +71,7 @@ export function startServer(port: number, scenarios: Record<string, Scenario>) {
       case 'release':
         return engine.release(message.key)
       case 'command':
-        return void runCommand('panel', message.name, message.args)
+        return void log('panel', 'car', message.name, message.args, engine.command(message.name, message.args))
       case 'play':
         return player.play(message.scenario)
       case 'stop':
@@ -67,48 +84,54 @@ export function startServer(port: number, scenarios: Record<string, Scenario>) {
         return
       case 'link':
         faults = message.faults
-        if (faults.offline) screens.forEach(screen => screen.close(1012, 'box offline'))
+        carEndpoint.latencyMs = faults.latencyMs
+        if (faults.offline) carEndpoint.disconnectAll('box offline')
         return
+      case 'headUnit': {
+        const refusal = headUnit.act(message.action)
+        if (refusal) throw new Error(refusal)
+      }
     }
   }
 
-  const server = Bun.serve<Client>({
+  const panelDoor: Door = {
+    open(socket) {
+      panels.add(socket)
+      const describe: SimulatorMessage = {
+        type: 'describe',
+        systems: systems.map(({ name, label, inputs }) => ({ name, label, inputs })),
+        scenarios: Object.entries(scenarios).map(([name, { label, description, duration }]) => ({ name, label, description, duration })),
+      }
+      socket.send(JSON.stringify(describe))
+    },
+    message: (_socket, message) => onPanel(message as PanelMessage),
+    close: socket => void panels.delete(socket),
+  }
+  const doors = new Map<string, Door>([
+    ['/car', carEndpoint],
+    ['/device', deviceEndpoint],
+    ['/control', panelDoor],
+  ])
+
+  const server = Bun.serve<Socket['data']>({
     port,
     fetch(request, server) {
-      const { pathname } = new URL(request.url)
-      if (pathname === '/car' && faults.offline) return new Response('box offline', { status: 503 })
-      const data: Client | null = pathname === '/car' ? { role: 'screen', feed: new Feed() } : pathname === '/control' ? { role: 'panel' } : null
-      if (!data) return new Response('not found', { status: 404 })
-      return server.upgrade(request, { data }) ? undefined : new Response('expected a WebSocket', { status: 426 })
+      const path = new URL(request.url).pathname
+      const door = doors.get(path)
+      if (!door) return new Response('not found', { status: 404 })
+      if (door === carEndpoint && faults.offline) return new Response('box offline', { status: 503 })
+      return server.upgrade(request, { data: { path, door } }) ? undefined : new Response('expected a WebSocket', { status: 426 })
     },
     websocket: {
-      open(socket) {
-        if (socket.data.role === 'screen') {
-          screens.add(socket)
-          return toScreen(socket, { type: 'hello', version: PROTOCOL_VERSION, source: 'simulator' })
-        }
-        panels.add(socket)
-        const describe: SimulatorMessage = {
-          type: 'describe',
-          systems: systems.map(({ name, label, inputs }) => ({ name, label, inputs })),
-          scenarios: Object.entries(scenarios).map(([name, { label, description, duration }]) => ({ name, label, description, duration })),
-        }
-        socket.send(JSON.stringify(describe))
-      },
+      open: socket => socket.data.door.open(socket),
       message(socket, raw) {
         try {
-          const message: unknown = JSON.parse(String(raw))
-          if (socket.data.role === 'panel') return onPanel(message as PanelMessage)
-          const { type, id, name, args } = message as ScreenMessage
-          if (type === 'command') toScreen(socket, { type: 'result', id, result: runCommand('screen', name, args) })
+          socket.data.door.message(socket, JSON.parse(String(raw)))
         } catch (error) {
-          toPanels({ type: 'error', message: `${socket.data.role}: ${(error as Error).message}` })
+          toPanels({ type: 'error', message: `${socket.data.path}: ${(error as Error).message}` })
         }
       },
-      close(socket) {
-        screens.delete(socket)
-        panels.delete(socket)
-      },
+      close: socket => socket.data.door.close(socket),
     },
   })
 
@@ -122,12 +145,10 @@ export function startServer(port: number, scenarios: Record<string, Scenario>) {
     for (; owed >= STEP_SECONDS; owed -= STEP_SECONDS) {
       advanceScenario()
       engine.step()
+      headUnit.step(STEP_SECONDS, engine)
     }
-    for (const screen of screens) {
-      if (screen.data.role !== 'screen') continue
-      const values = screen.data.feed.next(engine, faults, now)
-      if (values) toScreen(screen, { type: 'signals', values })
-    }
+    carEndpoint.publish(now)
+    deviceEndpoint.publish(now)
     if (panels.size && now >= nextPanelAt) {
       nextPanelAt = now + 1 / PANEL_HZ
       toPanels({
@@ -139,7 +160,8 @@ export function startServer(port: number, scenarios: Record<string, Scenario>) {
         forced: engine.forcedKeys,
         faults,
         scenario: player.current,
-        screens: screens.size,
+        screens: carEndpoint.size,
+        headUnit: { ...headUnit.state, satellites: headUnit.satellites, followingRoute: headUnit.followingRoute },
       })
     }
   }, STEP_SECONDS * 1000)

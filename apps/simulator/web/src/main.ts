@@ -3,8 +3,10 @@ import { connect, type Send } from './connection'
 import { controls } from './controls'
 import { byId, choice, press, setText } from './dom'
 import { formatNumber } from './format'
+import { headUnit } from './head-unit'
 import { keyboardDriving } from './keyboard'
 import { linkFaults } from './link'
+import { quickActions } from './quick-actions'
 import { scenarios } from './scenarios'
 import { signalTable } from './signals'
 import { stage } from './stage'
@@ -12,12 +14,15 @@ import { stage } from './stage'
 const parameters = new URLSearchParams(location.search)
 const controlAddress = new URL(parameters.get('control') ?? `ws://${location.hostname}:4100/control`)
 const screenAddress = new URL(parameters.get('screen') ?? `http://${location.hostname}:5174/`)
-if (!screenAddress.searchParams.has('car')) screenAddress.searchParams.set('car', new URL('/car', controlAddress).href)
+for (const name of ['car', 'device'])
+  if (!screenAddress.searchParams.has(name)) screenAddress.searchParams.set(name, new URL(`/${name}`, controlAddress).href)
 
 // The panels are built before the connection they talk through exists.
 const send: Send = message => sendNow(message)
 
 stage(screenAddress)
+const quick = quickActions(send)
+const unit = headUnit(send)
 const inputs = controls(send)
 const link = linkFaults(send)
 const table = signalTable(send, link.toggle)
@@ -28,12 +33,15 @@ commandForms(send)
 
 const dockTabs = byId('dockTabs')
 choice(dockTabs, 'tab', selected => {
-  for (const name of ['scenarios', 'commands', 'link']) byId(name).hidden = name !== selected
+  for (const name of ['scenarios', 'details', 'commands', 'link']) byId(name).hidden = name !== selected
 })('scenarios')
 
 const paceButtons = [...byId('pace').querySelectorAll('button')]
 for (const button of paceButtons) button.addEventListener('click', () => send({ type: 'pace', factor: Number(button.dataset.factor) }))
-byId('reset').addEventListener('click', () => send({ type: 'reset' }))
+byId('reset').addEventListener('click', () => {
+  quick.cancel()
+  send({ type: 'reset' })
+})
 
 const clock = byId('clock')
 const screens = byId('screens')
@@ -50,7 +58,8 @@ const sendNow = connect(
       scenarioList.describe(scenarios)
       keyboard.describe(new Set(systems.flatMap(({ name, inputs }) => Object.keys(inputs).map(key => `${name}.${key}`))))
     },
-    state({ time, pace, signals, inputs: values, forced, faults, scenario, screens: count }) {
+    state({ time, pace, signals, inputs: values, forced, faults, scenario, screens: count, headUnit: unitState }) {
+      quick.update({ signals, inputs: values, pace, scenario: scenario?.name ?? null })
       inputs.update(values)
       link.update(faults)
       table.update(signals, forced, faults.missing)
@@ -61,9 +70,10 @@ const sendNow = connect(
       setText(screens, faults.offline ? 'Boîtier hors ligne' : `${count} écran${count > 1 ? 's' : ''} connecté${count > 1 ? 's' : ''}`)
       screens.classList.toggle('faked', faults.offline)
       dockTabs.querySelector('[data-tab=link]')!.classList.toggle('faked', faults.offline || !!faults.latencyMs || !!faults.missing.length)
+      unit.update(unitState, signals['power.awake'])
     },
-    command({ from, name, args, result }) {
-      log.command(from, name, args, result)
+    command({ from, to, name, args, result }) {
+      log.command(from, to, name, args, result)
     },
     error({ message }) {
       log.error(message)

@@ -1,4 +1,12 @@
-import { commands, isCommandName, type AnyValue, type Command, type CommandRefusal, type CommandResult } from '@e90/protocol'
+import {
+  commands,
+  isCommandName,
+  type AnyValue,
+  type Command,
+  type CommandRefusal,
+  type CommandResult,
+  type DeviceCommandName,
+} from '@e90/protocol'
 import { Pane } from 'tweakpane'
 import type { Send } from './connection'
 import { byId, choice, make } from './dom'
@@ -13,6 +21,29 @@ const refusals: Record<CommandRefusal, string> = {
   moving: 'la voiture roule',
   unavailable: 'indisponible',
   offline: 'hors ligne',
+}
+
+const headUnitLabels: Record<DeviceCommandName, string> = {
+  'media.play': 'Lire',
+  'media.pause': 'Mettre en pause',
+  'media.next': 'Morceau suivant',
+  'media.previous': 'Morceau précédent',
+  'media.seek': 'Avancer dans le morceau',
+  'bluetooth.setEnabled': 'Activer le Bluetooth',
+  'bluetooth.setVisible': 'Se rendre visible',
+  'bluetooth.search': 'Chercher des appareils',
+  'bluetooth.pair': 'Associer un appareil',
+  'bluetooth.answerPairing': 'Répondre à l’association',
+  'bluetooth.connect': 'Connecter un appareil',
+  'bluetooth.disconnect': 'Déconnecter un appareil',
+  'bluetooth.forget': 'Oublier un appareil',
+  'wifi.setEnabled': 'Activer le Wi-Fi',
+  'wifi.search': 'Chercher des réseaux',
+  'wifi.connect': 'Se connecter à un réseau',
+  'wifi.forget': 'Oublier un réseau',
+  'display.setBrightness': 'Régler la luminosité',
+  'display.turn': 'Allumer ou éteindre l’écran',
+  'position.followRoute': 'Suivre un itinéraire',
 }
 
 const describeResult = (result: CommandResult) =>
@@ -46,7 +77,10 @@ export function commandForms(send: Send) {
   })(entries[0]![0])
 }
 
-/** What reached the car, newest first. */
+/** Lists are counted, not written out: a route holds thousands of points. */
+const describeValue = (value: unknown) => (Array.isArray(value) ? `[${value.length}]` : String(value))
+
+/** What reached the car and the head unit, newest first. */
 export function commandLog() {
   const log = byId('log')
   const add = (failed: boolean, title: string, detail: string, outcome: string) => {
@@ -57,10 +91,10 @@ export function commandLog() {
     if (log.children.length > LOG_SIZE) log.lastElementChild!.remove()
   }
   return {
-    command(from: 'screen' | 'panel', name: string, args: unknown, result: CommandResult) {
-      const label = isCommandName(name) ? commands[name].label : name
-      const values = Object.entries(args ?? {}).map(([key, value]) => ` ${key}=${value}`)
-      add(!result.ok, `${from === 'screen' ? 'Écran' : 'Panneau'} : ${label}`, name + values.join(''), describeResult(result))
+    command(from: 'screen' | 'panel', to: 'car' | 'headUnit', name: string, args: unknown, result: CommandResult) {
+      const label = isCommandName(name) ? commands[name].label : ((headUnitLabels as Record<string, string>)[name] ?? name)
+      const values = Object.entries(args ?? {}).map(([key, value]) => ` ${key}=${describeValue(value)}`)
+      add(!result.ok, `${from === 'screen' ? 'Écran' : 'Banc'} → ${to === 'car' ? 'voiture' : 'poste'} : ${label}`, name + values.join(''), describeResult(result))
     },
     error(message: string) {
       add(true, 'Message refusé par le simulateur', message, '')

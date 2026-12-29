@@ -1,0 +1,99 @@
+import type { CommandResult } from './commands'
+
+/**
+ * What the head unit itself offers, as opposed to the car: position, sound, phone, networks, its own display.
+ * The simulator plays it today, an Android bridge will tomorrow. A topic at null is not available right now.
+ */
+export type DeviceState = {
+  position: Position | null
+  media: Media | null
+  bluetooth: Bluetooth | null
+  wifi: Wifi | null
+  display: Display | null
+  system: System | null
+}
+export type DeviceTopic = keyof DeviceState
+
+export type Position = {
+  longitude: number
+  latitude: number
+  /** Degrees clockwise from north, null when it cannot be told (standstill since the start). */
+  heading: number | null
+  /** m/s */
+  speed: number
+  /** Metres. */
+  accuracy: number
+  /** `estimated`: no satellites (tunnel), carried on from the last fix. */
+  source: 'satellites' | 'estimated'
+}
+
+export type Media = {
+  source: { kind: 'bluetooth' | 'app'; name: string }
+  title: string
+  artist: string | null
+  album: string | null
+  /** An address an <img> can show. */
+  cover: string | null
+  /** Seconds, null for a live stream. */
+  duration: number | null
+  /** Seconds at the time of the message. While playing, the screen counts on by itself. */
+  elapsed: number
+  playing: boolean
+}
+
+export type Bluetooth = {
+  enabled: boolean
+  /** Other devices can see and pair with the head unit. */
+  visible: boolean
+  searching: boolean
+  /** Already paired. */
+  devices: { id: string; name: string; kind: 'phone' | 'audio' | 'other'; connected: boolean; battery: number | null }[]
+  /** Seen while searching, not paired yet. */
+  found: { id: string; name: string }[]
+  /** Code to compare on both sides while a pairing is going on. */
+  pairing: { id: string; name: string; code: string } | null
+}
+
+export type Wifi = {
+  enabled: boolean
+  searching: boolean
+  /** `strength`: 0..100 */
+  networks: { name: string; strength: number; secured: boolean; known: boolean; connected: boolean }[]
+}
+
+export type Display = { on: boolean; /** 0..100 */ brightness: number }
+
+export type System = { model: string; android: string; /** GB */ storageFree: number; storageTotal: number }
+
+/** What the screen may ask the head unit. */
+export type DeviceCommands = {
+  'media.play': Record<string, never>
+  'media.pause': Record<string, never>
+  'media.next': Record<string, never>
+  'media.previous': Record<string, never>
+  'media.seek': { elapsed: number }
+  'bluetooth.setEnabled': { enabled: boolean }
+  'bluetooth.setVisible': { visible: boolean }
+  'bluetooth.search': Record<string, never>
+  'bluetooth.pair': { id: string }
+  'bluetooth.answerPairing': { accept: boolean }
+  'bluetooth.connect': { id: string }
+  'bluetooth.disconnect': { id: string }
+  'bluetooth.forget': { id: string }
+  'wifi.setEnabled': { enabled: boolean }
+  'wifi.search': Record<string, never>
+  'wifi.connect': { name: string; password?: string }
+  'wifi.forget': { name: string }
+  'display.setBrightness': { brightness: number }
+  'display.turn': { on: boolean }
+  /** The road being followed, so that positions stay on it without satellites. null when guidance ends. [longitude, latitude] */
+  'position.followRoute': { points: [number, number][] | null }
+}
+export type DeviceCommandName = keyof DeviceCommands
+
+/** Head unit to screen, on `/device`. Same framing as the car. */
+export type DeviceMessage =
+  | { type: 'hello'; version: number; name: string; software: string }
+  /** Whole topics, only those that changed. The first one after `hello` holds them all. */
+  | { type: 'state'; state: Partial<DeviceState> }
+  | { type: 'result'; id: number; result: CommandResult }

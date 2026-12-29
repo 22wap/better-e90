@@ -1,4 +1,4 @@
-import type { AnyValue, CommandResult, FieldMap, SignalKey, SignalValues } from '@e90/protocol'
+import type { AnyValue, CommandResult, DeviceState, FieldMap, SignalKey, SignalValues } from '@e90/protocol'
 import type { LinkFaults } from './feed'
 
 /** Private to the simulator: how the control panel drives the fake car. The screen must never use it. */
@@ -14,6 +14,18 @@ export type PanelMessage =
   /** 0 pauses, 1 is real time. */
   | { type: 'pace'; factor: number }
   | { type: 'link'; faults: LinkFaults }
+  | { type: 'headUnit'; action: HeadUnitAction }
+
+/** What happens to the simulated head unit: a hand on it, a phone nearby, the sky above. */
+export type HeadUnitAction =
+  /** The physical button. */
+  | { do: 'power'; on: boolean }
+  /** `stop`: nothing left to play, the topic becomes null. */
+  | { do: 'media'; press: 'play' | 'pause' | 'next' | 'previous' | 'stop' }
+  /** `ask`: an unknown phone asks to be paired. */
+  | { do: 'phone'; event: 'connect' | 'disconnect' | 'ask' }
+  | { do: 'satellites'; visible: boolean }
+  | { do: 'moveTo'; longitude: number; latitude: number }
 
 export type SimulatorMessage =
   | {
@@ -31,6 +43,7 @@ export type SimulatorMessage =
       faults: LinkFaults
       scenario: { name: string; elapsed: number; duration: number } | null
       screens: number
+      headUnit: DeviceState & { satellites: boolean; followingRoute: boolean }
     }
-  | { type: 'command'; from: 'screen' | 'panel'; name: string; args: unknown; result: CommandResult }
+  | { type: 'command'; from: 'screen' | 'panel'; to: 'car' | 'headUnit'; name: string; args: unknown; result: CommandResult }
   | { type: 'error'; message: string }
