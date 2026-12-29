@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import type { Position } from '@e90/protocol'
 import { readCameras } from '../../../scripts/danger-zones/read'
-import { readDangers, type DangerRow } from '../src/danger/data'
+import { readDangers, type Dangers } from '../src/danger/data'
+import type { DangerRow } from '../src/danger/file'
 import { createLine } from '../src/danger/line'
 import { aheadOf, alongRoute, createLookout, type Notice, type Shown } from '../src/danger/matching'
 import type { Point } from '../src/navigation/types'
@@ -27,7 +28,7 @@ const north: Camera = { at: [0, 3000], road: [[0, 0], [0, 6000]] }
 const route = (...corners: [number, number][]) => createLine(corners.map(([x, y]) => ground(x, y)))
 
 /** Drives straight, without guidance, one position per second, and tells where each warning began and ended, in metres driven. */
-function drive(known: ReturnType<typeof dangers>, from: [number, number], to: [number, number], speed: number, shown: Shown = 'exact') {
+function drive(known: Dangers, from: [number, number], to: [number, number], speed: number, shown: Shown = 'exact') {
   const lookout = createLookout()
   const [east, up] = [to[0] - from[0], to[1] - from[1]]
   const length = Math.hypot(east, up)
@@ -45,32 +46,32 @@ function drive(known: ReturnType<typeof dangers>, from: [number, number], to: [n
 }
 
 describe('along the route', () => {
-  test('a camera on the road, before a turn', () => {
-    const [met, ...others] = alongRoute(dangers(north), route([0, 0], [0, 4000], [2000, 4000]), 'exact')
+  test('a camera on the road, before a turn', async () => {
+    const [met, ...others] = alongRoute(await dangers(north), route([0, 0], [0, 4000], [2000, 4000]), 'exact')
     expect(met!.start).toBeCloseTo(3000, -1)
     expect(others).toBeEmpty()
   })
 
-  test('not one on a parallel road, the opposite carriageway or a road that crosses', () => {
+  test('not one on a parallel road, the opposite carriageway or a road that crosses', async () => {
     const parallel: Camera = { at: [35, 3000], road: [[35, 0], [35, 6000]], bothWays: true }
     const opposite: Camera = { at: [-10, 3000], road: [[-10, 6000], [-10, 0]] }
     const crossing: Camera = { at: [5, 2000], road: [[-2000, 2000], [2000, 2000]], bothWays: true }
-    expect(alongRoute(dangers(parallel, opposite, crossing), route([0, 0], [0, 6000]), 'zones')).toBeEmpty()
+    expect(alongRoute(await dangers(parallel, opposite, crossing), route([0, 0], [0, 6000]), 'zones')).toBeEmpty()
   })
 
-  test('when one drives the other way, the zone is where it lies, not mirrored', () => {
-    const [met] = alongRoute(dangers({ ...north, bothWays: true }), route([0, 6000], [0, 0]), 'zones')
+  test('when one drives the other way, the zone is where it lies, not mirrored', async () => {
+    const [met] = alongRoute(await dangers({ ...north, bothWays: true }), route([0, 6000], [0, 0]), 'zones')
     expect(met!.start).toBeCloseTo(6000 - 4000, -1)
     expect(met!.end).toBeCloseTo(6000 - 2500, -1)
   })
 
-  test('twice, when the route comes back', () => {
-    expect(alongRoute(dangers(north), route([0, 0], [0, 4000], [500, 4000], [500, 0], [0, 0], [0, 4000]), 'exact')).toHaveLength(2)
+  test('twice, when the route comes back', async () => {
+    expect(alongRoute(await dangers(north), route([0, 0], [0, 4000], [500, 4000], [500, 0], [0, 0], [0, 4000]), 'exact')).toHaveLength(2)
   })
 })
 
-test('a camera the route meets again is announced when it comes, not once the first pass is over', () => {
-  const known = dangers(north)
+test('a camera the route meets again is announced when it comes, not once the first pass is over', async () => {
+  const known = await dangers(north)
   const road = route([0, 0], [0, 5000], [500, 5000], [500, 0], [0, 0], [0, 5000])
   const met = alongRoute(known, road, 'exact')
   const lookout = createLookout()
@@ -86,37 +87,37 @@ test('a camera the route meets again is announced when it comes, not once the fi
 })
 
 describe('without a route', () => {
-  test('warned in time for the speed, until it is passed', () => {
-    const [fast, ...others] = drive(dangers(north), [0, 0], [0, 6000], 25)
+  test('warned in time for the speed, until it is passed', async () => {
+    const [fast, ...others] = drive(await dangers(north), [0, 0], [0, 6000], 25)
     expect(3000 - fast!.began).toBeWithin(20 * 25, 30 * 25)
     expect(fast!.ended! - 3000).toBeWithin(0, 60)
     expect(others).toBeEmpty()
-    expect(3000 - drive(dangers(north), [0, 0], [0, 6000], 10)[0]!.began).toBeWithin(20 * 10, 30 * 10)
+    expect(3000 - drive(await dangers(north), [0, 0], [0, 6000], 10)[0]!.began).toBeWithin(20 * 10, 30 * 10)
   })
 
-  test('a zone is announced before it begins and left when it ends', () => {
-    const [zone] = drive(dangers(north), [0, 0], [0, 6000], 20, 'zones')
+  test('a zone is announced before it begins and left when it ends', async () => {
+    const [zone] = drive(await dangers(north), [0, 0], [0, 6000], 20, 'zones')
     expect(zone!.began).toBeWithin(2500 - 30 * 20, 2500 - 20 * 20)
     expect(zone!.ended!).toBeWithin(4000, 4050)
   })
 
-  test('silent on a parallel road, in the opposite direction, and with the camera behind', () => {
-    const known = dangers(north)
+  test('silent on a parallel road, in the opposite direction, and with the camera behind', async () => {
+    const known = await dangers(north)
     expect(drive(known, [45, 0], [45, 6000], 25)).toBeEmpty()
     expect(drive(known, [-10, 6000], [-10, 0], 25)).toBeEmpty()
     expect(drive(known, [0, 3050], [0, 6000], 25)).toBeEmpty()
   })
 
-  test('where the road is unknown, only what lies straight ahead', () => {
-    const known = dangers({ at: [0, 3000] })
+  test('where the road is unknown, only what lies straight ahead', async () => {
+    const known = await dangers({ at: [0, 3000] })
     expect(drive(known, [0, 0], [0, 6000], 25)).toHaveLength(1)
     expect(drive(known, [200, 0], [200, 6000], 25)).toBeEmpty()
     expect(drive(known, [0, 3050], [0, 6000], 25)).toBeEmpty()
   })
 
-  test('one position beside the road does not make the warning blink', () => {
+  test('one position beside the road does not make the warning blink', async () => {
     const lookout = createLookout()
-    const known = dangers(north)
+    const known = await dangers(north)
     const at = (x: number, y: number) => {
       const [longitude, latitude] = ground(x, y)
       return aheadOf(known, { longitude, latitude, heading: 0, speed: 20, accuracy: 4, source: 'satellites' }, 'exact')

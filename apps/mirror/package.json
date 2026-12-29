@@ -1,0 +1,12 @@
+{
+  "name": "@e90/mirror",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "MIRROR_MAP=../screen/public/map/ile-de-france.pmtiles bun --watch src/main.ts",
+    "check": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": { "@types/bun": "latest", "typescript": "^5.9.0" }
+}

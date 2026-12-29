@@ -2,12 +2,13 @@
 
 Écran de bord pour une BMW 318d E90 (2009), avec une voiture simulée pour le mettre au point.
 
-Trois parties, dans un seul sens de dépendance :
+Cinq parties, dans un seul sens de dépendance :
 
 - `packages/protocol` : le contrat. Signaux que la voiture donne, commandes qu'elle accepte, messages. Aucune dépendance.
 - `apps/simulator` : la fausse voiture (`engine/`) et le faux poste Android (`headunit/`), servis par Bun, avec leur panneau de réglage (`web/`). Dépend du protocole seulement.
 - `apps/screen` : l'écran 1920 × 720 (Vue, three.js). Dépend du protocole seulement. Il n'importe jamais rien du simulateur et ignore qu'il existe : le vrai boîtier parlera le même protocole sur `/car`.
 - `apps/assistant` : le relais de l'assistant vocal (port 4200). Seul à tenir la clé OpenAI, qu'il ne donne jamais à la page. Clé dans `OPENAI_API_KEY`, ou dans le fichier `OPENAI_API_KEY_FILE` (par défaut `~/.config/e90-cockpit/openai.env`) ; sans clé, l'écran le dit. Réglages facultatifs : `ASSISTANT_PORT`, `ASSISTANT_MODEL`, `ASSISTANT_TRANSCRIPTION_MODEL` (plusieurs, du meilleur au dernier recours, séparés par des virgules), `ASSISTANT_VOICE`, `ASSISTANT_HOSTS` (autres noms de la machine). Contrat dans `packages/protocol/src/assistant.ts`.
+- `apps/mirror` : le miroir des zones de danger, sur un serveur à soi (port 4400, facultatif). Il réunit `scripts/danger-zones/` et `apps/screen/src/danger/file.ts`, qui tient le format et la règle entre deux fichiers. Tout ce que son image contient est nommé dans `Dockerfile.dockerignore`. Mode d'emploi dans le README.
 
 Règles :
 
@@ -27,7 +28,7 @@ Commandes : `bun run dev`, `bun run check`, `bun run test`. Une fois par machine
 - `Start.vue` : la racine, avec le logo et rien d'autre, car chaque import y retarde la première image. Le reste (`App.vue`) se charge derrière.
 - `stage/` : décide ce qu'on voit (garé, arrêté en route, en train de rouler, choix d'une destination, application) et fait glisser voiture et carte ensemble. Tout placement vit dans `layouts.ts`. L'écran reste noir (`phase` à `off`) tant que le contact n'est pas mis : la règle est dans `lighting.ts`. Dans le noir, tout se prépare, puis plus rien ne tourne.
 - `map/`, `navigation/`, `scene/` : la carte et ses boutons, l'itinéraire, la voiture 3D. `plan/` : le panneau pour choisir où aller, à l'arrêt seulement.
-- `danger/` : les zones de danger, sur la carte et en alerte. En mode `zones`, rien ne doit laisser deviner où est l'appareil.
+- `danger/` : les zones de danger, sur la carte et en alerte. En mode `zones`, rien ne doit laisser deviner où est l'appareil. Une mise à jour prise au miroir (`update.ts`, seulement si l'écran est construit avec `VITE_MIRROR`) est vérifiée, gardée dans IndexedDB, puis utilisée ; le fichier livré reprend la main dès qu'il est plus récent.
 - `actions/` : ce que font les boutons du volant et de la console (`use-actions.ts`), et la liste des endroits précis où ils mènent (`targets.ts`), que l’assistant lit aussi.
 - `assistant/` : l'assistant vocal. Ce qu'il sait faire est dans `tools.ts` ; il lit la voiture et ne la commande jamais. `connection.ts` choisit qui écoute : le relais, ou `onboard/` sans réseau (TinyASR dans un worker, puis une grammaire écrite à la main ; toute nouvelle fonction de `tools.ts` y demande sa phrase dans `grammar.ts`).
 - `home/` : l'accueil et la barre d'icônes. `apps/` : les applications plein écran. `notifications/`, `preferences/`.

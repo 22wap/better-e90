@@ -62,6 +62,8 @@ function inside(line: { x: number; y: number }[], extent: number) {
   return parts
 }
 
+export type Roads = NonNullable<Awaited<ReturnType<typeof openRoads>>>
+
 /** The roads of the offline map, null when it was not fetched. */
 export async function openRoads(path: string) {
   const file = Bun.file(path)

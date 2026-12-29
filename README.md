@@ -49,6 +49,39 @@ L'assistant vocal demande une clé OpenAI (`OPENAI_API_KEY`), lue par un petit r
 
 Sans réseau ou sans clé, il passe tout seul à bord, avec moins de vocabulaire : destinations, musique, pages, valeurs de la voiture. Le choix se fait dans Réglages, Musique et voix. Le micro ne marche que sur `localhost` : le navigateur le cache aux pages ouvertes par une autre adresse sans HTTPS.
 
+## Mettre à jour les zones de danger depuis la voiture
+
+Un petit serveur, le miroir (`apps/mirror`), prépare les zones de danger ; l'écran les prend en une touche dans Réglages, Navigation. Sans miroir, l'écran garde ce qu'il a à bord et ne propose rien.
+
+- Chaque jour, il reprend les radars publiés par l'État. Si la source ne répond pas, le dernier bon fichier reste en ligne.
+- Lufop refuse les téléchargements automatiques : téléchargez son fichier vous-même, puis déposez-le sur la page d'accueil du miroir, protégée par un jeton.
+- Le fichier le plus récent est servi, celui de Lufop comptant pour 31 jours plus récent qu'il ne l'est. L'écran suit la même règle, y compris avec le fichier livré avec lui.
+
+Pour l'essayer, une fois la carte téléchargée :
+
+```sh
+MIRROR_TOKEN=un-jeton-pour-essayer bun run --cwd apps/mirror dev   # http://localhost:4400
+VITE_MIRROR=http://localhost:4400 bun run dev                      # dans un autre terminal
+```
+
+Pour l'installer, avec Docker, depuis la racine du dépôt :
+
+```sh
+docker build -f apps/mirror/Dockerfile -t e90-mirror .
+docker run -d --name e90-mirror -p 4400:4400 -v e90-mirror:/data -e MIRROR_TOKEN="$(openssl rand -hex 24)" e90-mirror
+```
+
+Au premier démarrage, il télécharge la carte (121 Mo) dans `/data`. Pour la renouveler, supprimez-y `ile-de-france.pmtiles` et redémarrez-le.
+
+| Variable | Rôle |
+|---|---|
+| `MIRROR_TOKEN` | Le jeton pour publier, 20 signes au moins. Sans lui, personne ne publie |
+| `HOST`, `PORT` | Où il écoute : `0.0.0.0` et 4400 dans l'image |
+| `MIRROR_DATA` | Son dossier : `/data` dans l'image, à garder sur un volume |
+| `VITE_MIRROR` | Son adresse, donnée à la construction de l'écran : `VITE_MIRROR=https://… bun run --cwd apps/screen build` |
+
+Mettez-le derrière un proxy en HTTPS : le jeton y passe. `/health` dit s'il est en marche et quand il a lu l'État pour la dernière fois.
+
 ## Mesurer
 
 ```sh
@@ -70,6 +103,7 @@ Pour elle, ouvrez l'écran construit avec `?essai` sur le poste, voiture arrêt�
 | `apps/screen` | L'écran (Vue, three.js, MapLibre) |
 | `apps/simulator` | La fausse voiture, le faux poste Android et le banc d'essai |
 | `apps/assistant` | Le relais de l'assistant vocal |
+| `apps/mirror` | Le miroir des zones de danger, à installer sur son propre serveur |
 
 L'écran ne connaît que le protocole : il ne sait pas que la voiture est simulée. Rien ici ne touche aux clés, à l'antidémarrage, au codage ni au flash des calculateurs. Les règles du code sont dans [AGENTS.md](AGENTS.md).
 

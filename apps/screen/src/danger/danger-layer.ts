@@ -1,5 +1,5 @@
 import type { ExpressionSpecification, GeoJSONSource, Map } from 'maplibre-gl'
-import type { DangerKind } from './data'
+import type { DangerKind } from './file'
 import type { DangerMarks } from '.'
 
 /** On the bare map, the road itself darkens to red. On the route, two lines run along it: the amber stays whole. */

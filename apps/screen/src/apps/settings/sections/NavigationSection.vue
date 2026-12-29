@@ -7,6 +7,7 @@ import ChoiceList from '../controls/ChoiceList.vue'
 import SettingGroup from '../controls/SettingGroup.vue'
 import ToggleRow from '../controls/ToggleRow.vue'
 import TwoColumns from '../controls/TwoColumns.vue'
+import DangerDataSetting from './DangerDataSetting.vue'
 
 const orientations = [
   { value: 'heading', label: 'Sens de la marche' },
@@ -63,6 +64,7 @@ function accept() {
       <SettingGroup v-else title="Alertes sur la route">
         <ChoiceList label="Alertes sur la route" :options="zones" :chosen="preferences.dangerZones" @choose="choose" />
       </SettingGroup>
+      <DangerDataSetting v-if="!asking && preferences.dangerZones !== 'off'" />
     </template>
   </TwoColumns>
 </template>

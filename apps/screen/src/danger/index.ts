@@ -4,11 +4,15 @@ import { usePosition } from '../device'
 import { useNavigation, type Point } from '../navigation'
 import { usePreferences } from '../preferences/preferences'
 import type { Stage } from '../stage/stage'
-import { loadDangers, type Danger, type Dangers, type DangerSource } from './data'
+import type { Danger, Dangers } from './data'
+import type { DangerSource } from './file'
 import { createLine } from './line'
 import { aheadOf, alongRoute, createLookout, type Notice, type Stretch } from './matching'
+import { loadDangers, savedFile } from './stock'
+import { createUpdate, type DangerUpdate, type Notes } from './update'
 
-export type { Danger, DangerKind, DangerSource } from './data'
+export type { Danger } from './data'
+export type { DangerKind, DangerSource } from './file'
 
 /** What the map draws. `zones`: stretches of road. `cameras`: exact places. One of the two is always empty. */
 export type DangerMarks = { zones: Point[][]; cameras: Danger[]; /** Only what the route meets. */ onRoute: boolean }
@@ -19,9 +23,17 @@ export type DangerWatch = {
   marks: Readonly<Ref<DangerMarks>>
   /** To be named wherever the dangers are shown, null while none are. */
   source: Readonly<Ref<DangerSource | null>>
+  /** What is kept on board: null without any, undefined while reading it, which waits for them to be wanted. */
+  onBoard: Readonly<Ref<{ source: DangerSource; count: number } | null | undefined>>
+  /** null when the screen was built without a mirror. */
+  update: DangerUpdate | null
 }
 
 export const dangersKey: InjectionKey<DangerWatch> = Symbol('dangers')
+
+/** Where the mirror is, given to the build. */
+const MIRROR = import.meta.env.VITE_MIRROR as string | undefined
+const NOTES_KEY = 'e90.danger-update'
 
 const NO_MARKS: DangerMarks = { zones: [], cameras: [], onRoute: false }
 
@@ -30,9 +42,9 @@ export function createDangers({ mode }: Stage): DangerWatch {
   const { route, status, doubt, progress } = useNavigation()
   const { position } = usePosition()
   const preferences = usePreferences()
-  const loaded = shallowRef<Dangers | null>(null)
+  const loaded = shallowRef<Dangers | null>()
   const shown = computed(() => (preferences.dangerZones === 'off' ? null : preferences.dangerZones))
-  const dangers = computed(() => (shown.value ? loaded.value : null))
+  const dangers = computed(() => ((shown.value && loaded.value) || null))
 
   const line = computed(() => route.value && createLine(route.value.points))
   const onRoute = computed(() => (dangers.value && line.value ? alongRoute(dangers.value, line.value, shown.value!) : null))
@@ -94,7 +106,21 @@ export function createDangers({ mode }: Stage): DangerWatch {
     { immediate: true },
   )
 
-  return { notice, marks, source: computed(() => dangers.value?.source ?? null) }
+  const onBoard = computed(() => loaded.value && { source: loaded.value.source, count: loaded.value.all.length })
+  const update = MIRROR
+    ? createUpdate({
+        mirror: MIRROR,
+        onBoard,
+        save: savedFile.write,
+        adopt: next => void (loaded.value = next),
+        notes: {
+          load: () => JSON.parse(localStorage.getItem(NOTES_KEY) ?? 'null') as Notes | null,
+          save: notes => localStorage.setItem(NOTES_KEY, JSON.stringify(notes)),
+        },
+      })
+    : null
+
+  return { notice, marks, source: computed(() => dangers.value?.source ?? null), onBoard, update }
 }
 
 export function useDangers() {

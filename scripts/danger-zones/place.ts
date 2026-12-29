@@ -1,4 +1,4 @@
-import type { DangerRow } from '../../apps/screen/src/danger/data'
+import type { DangerRow } from '../../apps/screen/src/danger/file'
 import { distancesAlong, projectOn } from '../../apps/screen/src/navigation/geometry'
 import type { Point } from '../../apps/screen/src/navigation/types'
 import type { Camera } from './read'

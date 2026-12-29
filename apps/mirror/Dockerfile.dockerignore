@@ -1,0 +1,11 @@
+# Only what the mirror is made of: neither the maps, nor any key.
+*
+!package.json
+!bun.lock
+!tsconfig.base.json
+!scripts
+!packages/*/package.json
+!apps/*/package.json
+!apps/mirror/src
+!apps/screen/src/danger
+!apps/screen/src/navigation

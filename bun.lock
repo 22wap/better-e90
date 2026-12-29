@@ -23,6 +23,14 @@
         "typescript": "^5.9.0",
       },
     },
+    "apps/mirror": {
+      "name": "@e90/mirror",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^5.9.0",
+      },
+    },
     "apps/screen": {
       "name": "@e90/screen",
       "version": "0.1.0",
@@ -78,6 +86,8 @@
     "@dimforge/rapier3d-compat": ["@dimforge/rapier3d-compat@0.21.0", "", {}, "sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA=="],
 
     "@e90/assistant": ["@e90/assistant@workspace:apps/assistant"],
+
+    "@e90/mirror": ["@e90/mirror@workspace:apps/mirror"],
 
     "@e90/protocol": ["@e90/protocol@workspace:packages/protocol"],
 

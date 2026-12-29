@@ -1,5 +1,5 @@
 import { inflateRawSync } from 'node:zlib'
-import type { DangerKind } from '../../apps/screen/src/danger/data'
+import type { DangerKind } from '../../apps/screen/src/danger/file'
 
 /** A camera as its publisher gives it. */
 export type Camera = {
@@ -14,7 +14,12 @@ export type Camera = {
   vague: number
 }
 
+/** The message is for whoever gave the file. */
+export class Unreadable extends Error {}
+
 type SourceFile = { name: string; text: string; date: Date | null }
+
+const TOO_BIG = 'Archive trop grosse une fois ouverte'
 
 const METROPOLE = { west: -5.6, south: 41.2, east: 9.8, north: 51.3 }
 
@@ -60,9 +65,10 @@ export function decode(bytes: Uint8Array) {
   }
 }
 
-/** The text files of a ZIP archive. */
-export function unzip(bytes: Buffer): SourceFile[] {
+/** The text files of a ZIP archive. `most`: bytes they may take once unpacked, all together. */
+export function unzip(bytes: Buffer, most = 2 ** 30): SourceFile[] {
   const end = bytes.lastIndexOf(Buffer.from('PK\x05\x06', 'latin1'))
+  if (end < 0) throw new Unreadable('Archive incomplète')
   const files: SourceFile[] = []
   let entry = bytes.readUInt32LE(end + 16)
   for (let left = bytes.readUInt16LE(end + 10); left > 0; left--) {
@@ -77,9 +83,21 @@ export function unzip(bytes: Buffer): SourceFile[] {
     const from = start + 30 + bytes.readUInt16LE(start + 26) + bytes.readUInt16LE(start + 28)
     const packed = bytes.subarray(from, from + size)
     const date = new Date((day >> 9) + 1980, ((day >> 5) & 15) - 1, day & 31, time >> 11, (time >> 5) & 63)
-    files.push({ name, text: decode(method === 0 ? packed : inflateRawSync(packed)), date })
+    const content = method === 0 ? packed : inflate(packed, most)
+    most -= content.length
+    if (most < 0) throw new Unreadable(TOO_BIG)
+    files.push({ name, text: decode(content), date })
   }
   return files
+}
+
+/** Stops as soon as there is too much of it. */
+function inflate(packed: Buffer, most: number) {
+  try {
+    return inflateRawSync(packed, { maxOutputLength: most + 1 })
+  } catch (error) {
+    throw new Unreadable((error as NodeJS.ErrnoException).code === 'ERR_BUFFER_TOO_LARGE' ? TOO_BIG : 'Archive abîmée')
+  }
 }
 
 /** Rows of cells, whatever separates them. A quoted cell may hold a separator or a new line. */
