@@ -1,0 +1,66 @@
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  src: url('./ui/fonts/barlow-semi-condensed-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 500;
+  src: url('./ui/fonts/barlow-semi-condensed-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 600;
+  src: url('./ui/fonts/barlow-semi-condensed-600.woff2') format('woff2');
+}
+
+/* Colours sampled from the car: amber instrument lighting on graphite. */
+:root {
+  --amber: #ff7e00;
+  --red: #ff3b30;
+  --text: #f2efe9;
+  --text-dim: #a39d95;
+  --panel: #131416;
+  --line: #34363a;
+  --background: #0c0d0e;
+  --button: #2d3035;
+  --button-on: #8f4700;
+  --panel-width: 720px;
+  --bar-height: 84px;
+  --rev-height: 36px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--background);
+  color: var(--text);
+  font: 24px/1.2 Barlow, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  user-select: none;
+}
+
+button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+#app {
+  position: relative;
+  width: 1920px;
+  height: 720px;
+  overflow: hidden;
+}

@@ -1,0 +1,20 @@
+{
+  "label": "Régénération du filtre",
+  "description": "Sur route, le filtre à particules se nettoie : la régénération devient active, les gaz montent vers 600 °C et la suie commence à baisser. Le moteur coupé trop tôt l'interrompt.",
+  "duration": 120,
+  "steps": [
+    { "at": 0, "inputs": { "body.remote": "unlock" } },
+    { "at": 0, "inputs": { "engine.warm": true } },
+    { "at": 0, "force": { "engine.dpfSoot": 22 } },
+    { "at": 1, "inputs": { "power.key": "inserted", "body.beltDriver": true } },
+    { "at": 1, "release": ["engine.dpfSoot"] },
+    { "at": 2, "inputs": { "power.key": "on" } },
+    { "at": 4, "inputs": { "power.key": "start" } },
+    { "at": 6, "inputs": { "drive.handbrake": false } },
+    { "at": 7, "inputs": { "drive.targetSpeed": 90, "drive.autopilot": true } },
+    { "at": 25, "inputs": { "engine.requestRegeneration": true } },
+    { "at": 98, "inputs": { "drive.targetSpeed": 0 } },
+    { "at": 114, "inputs": { "drive.handbrake": true } },
+    { "at": 115, "inputs": { "power.key": "inserted" } }
+  ]
+}

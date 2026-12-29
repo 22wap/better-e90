@@ -1,0 +1,678 @@
+/* Light grey for the simulator, so that the only dark object of the page is the screen of the car. Amber means one thing here: a person is faking this, the car did not do it. */
+:root {
+  --chassis: #bfc3c6;
+  --panel: #dcdfe1;
+  --raised: #eef0f1;
+  --well: #fbfcfc;
+  --line: #a9afb4;
+  --ink: #1c2125;
+  --muted: #50585f;
+  --selected: #1c5f8f;
+  --faked: #8a4a00;
+  --ok: #1d6634;
+  --failed: #a32f1a;
+  --sans: system-ui, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', monospace;
+  --bar: 40px;
+  color-scheme: light;
+  scrollbar-width: thin;
+  scrollbar-color: #868e95 transparent;
+
+  --tp-base-background-color: transparent;
+  --tp-base-shadow-color: transparent;
+  --tp-base-border-radius: 0;
+  --tp-base-font-family: var(--sans);
+  --tp-blade-border-radius: 3px;
+  --tp-container-unit-size: 20px;
+  --tp-container-unit-spacing: 3px;
+  --tp-container-vertical-padding: 0;
+  --tp-container-horizontal-padding: 0;
+  --tp-label-foreground-color: var(--ink);
+  --tp-input-background-color: var(--well);
+  --tp-input-background-color-hover: var(--raised);
+  --tp-input-background-color-focus: var(--raised);
+  --tp-input-background-color-active: var(--raised);
+  --tp-input-foreground-color: var(--ink);
+  --tp-button-background-color: #b9c0c5;
+  --tp-button-foreground-color: var(--ink);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--chassis);
+  color: var(--ink);
+  font: 12px/1.4 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+h1 {
+  font-size: 13px;
+}
+
+code {
+  font: 11px/1.4 var(--mono);
+}
+
+button,
+.caption a,
+select,
+input[type='search'] {
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+  white-space: nowrap;
+}
+
+button,
+.caption a {
+  cursor: pointer;
+}
+
+.caption a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+button:hover,
+.caption a:hover {
+  border-color: var(--muted);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--selected);
+  background: var(--selected);
+  color: var(--well);
+}
+
+:focus-visible {
+  outline: 2px solid var(--selected);
+  outline-offset: 1px;
+}
+
+select,
+input[type='search'] {
+  background: var(--well);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.faked {
+  color: var(--faked);
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.failed {
+  color: var(--failed);
+}
+
+.segmented {
+  display: flex;
+  gap: 2px;
+}
+
+.segmented.wrap {
+  flex-wrap: wrap;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: var(--bar);
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.bar .group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bar > * {
+  flex: none;
+}
+
+.bar > .playing {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+#screens {
+  margin-left: auto;
+}
+
+#clock {
+  min-width: 56px;
+  font-size: 14px;
+  text-align: right;
+}
+
+.playing > time,
+.playing progress {
+  flex: none;
+}
+
+.playing progress {
+  width: 90px;
+}
+
+.playing > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+progress {
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--line);
+  appearance: none;
+}
+
+progress::-webkit-progress-bar {
+  background: none;
+}
+
+progress::-webkit-progress-value {
+  border-radius: 2px;
+  background: var(--selected);
+}
+
+progress::-moz-progress-bar {
+  background: var(--selected);
+}
+
+.bench {
+  display: grid;
+  grid-template-rows: max-content minmax(300px, 1fr);
+  grid-template-areas: 'stage stage controls' 'signals dock controls';
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 360px;
+  gap: 10px;
+  height: calc(100vh - var(--bar));
+  padding: 0 10px 10px;
+}
+
+.bench.actualSize {
+  grid-template-areas: 'stage stage stage' 'signals dock controls';
+}
+
+.stage {
+  grid-area: stage;
+  min-width: 0;
+  padding: 4px 8px 10px;
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 8px;
+  white-space: nowrap;
+}
+
+.caption h2 {
+  font-size: 14px;
+}
+
+.caption output {
+  margin-left: auto;
+}
+
+/* The head unit: a plastic bezel around the whole 1920 x 720 glass. */
+.viewport {
+  position: relative;
+  box-sizing: content-box;
+  margin: 0 auto;
+  border: 20px solid #2b2e31;
+  border-radius: 24px;
+  outline: 2px solid #747b81;
+  outline-offset: -1px;
+  background: #000;
+  box-shadow:
+    0 0 0 1px #4d5256 inset,
+    0 5px 14px rgb(0 0 0 / 35%);
+}
+
+.viewport iframe {
+  display: block;
+  border: 0;
+  transform-origin: 0 0;
+}
+
+#absent {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  color: #a9b1b8;
+  font-size: 14px;
+  text-align: center;
+}
+
+.panel {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+}
+
+.panel > h2 {
+  flex: none;
+  padding: 8px 10px 2px;
+  font-size: 13px;
+}
+
+.live[inert] {
+  opacity: 0.45;
+}
+
+.signals {
+  grid-area: signals;
+  container-type: inline-size;
+}
+
+.dock {
+  grid-area: dock;
+}
+
+.controls {
+  grid-area: controls;
+}
+
+.tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-height: 36px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+/* Tweakpane gives an empty checkbox no outline. */
+.tp-ckbv_w {
+  box-shadow: inset 0 0 0 1px #848d94;
+}
+
+.tp-sldv {
+  --btn-bg: #6f7981;
+  --btn-bg-h: var(--ink);
+  --btn-bg-f: var(--selected);
+  --btn-bg-a: var(--selected);
+}
+
+/* Signals */
+
+#filter {
+  flex: 1 1 130px;
+  max-width: 220px;
+  min-width: 90px;
+}
+
+.signals label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.signals label input {
+  margin: 0;
+}
+
+#releaseAll {
+  margin-left: auto;
+}
+
+#signals {
+  width: 100%;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+#signals .label {
+  width: 25%;
+}
+
+#signals .value {
+  width: 200px;
+}
+
+#signals .confidence {
+  width: 62px;
+}
+
+#signals .actions {
+  width: 130px;
+}
+
+#signals th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 24px;
+  padding: 0 10px;
+  background: var(--raised);
+  text-align: left;
+}
+
+#signals td {
+  overflow: hidden;
+  height: 24px;
+  padding: 0 0 0 10px;
+  border-bottom: 1px solid var(--chassis);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#signals td.key,
+#signals td.source,
+#signals td.confidence {
+  color: var(--muted);
+}
+
+#signals td.key {
+  font: 11px/1.4 var(--mono);
+}
+
+#signals [data-confidence='bench'] td.confidence {
+  color: var(--ok);
+}
+
+#signals [data-confidence='assumed'] td.confidence {
+  color: var(--failed);
+}
+
+#signals tr:hover td {
+  background: var(--raised);
+}
+
+#signals td.actions {
+  padding: 0 6px 0 0;
+  text-align: right;
+}
+
+#signals td button {
+  height: 20px;
+  padding: 0 5px;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+#signals tr:hover button {
+  color: var(--ink);
+}
+
+#signals td button:hover {
+  border-color: var(--muted);
+}
+
+#signals .forced td {
+  background: #f7deb4;
+}
+
+#signals .forced td:first-child,
+#signals .forced button:first-child,
+#signals .cut button:last-child {
+  color: var(--faked);
+}
+
+#signals .cut .reading {
+  color: var(--faked);
+  text-decoration: line-through;
+}
+
+@container (max-width: 860px) {
+  #signals col.key {
+    width: 0;
+  }
+
+  #signals td.key {
+    padding: 0;
+  }
+
+  #signals .label {
+    width: 26%;
+  }
+
+  #signals .value {
+    width: 180px;
+  }
+}
+
+@container (max-width: 640px) {
+  #signals col.source {
+    width: 0;
+  }
+
+  #signals td.source {
+    padding: 0;
+  }
+
+  #signals .label {
+    width: auto;
+  }
+}
+
+/* Scenarios */
+
+.scenario {
+  display: grid;
+  grid-template-columns: 1fr auto 70px;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--chassis);
+}
+
+.scenario p,
+.scenario span {
+  color: var(--muted);
+}
+
+.scenario.playing {
+  background: var(--raised);
+}
+
+.scenario.playing strong {
+  color: var(--selected);
+}
+
+/* Commands */
+
+.commands {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  min-height: 0;
+}
+
+.commandList {
+  overflow: hidden auto;
+}
+
+.commandList button {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  border-color: transparent;
+  border-radius: 0;
+  background: none;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+
+.commandList button:hover {
+  background: var(--raised);
+}
+
+.commandList button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--selected);
+}
+
+.commandSide {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 10px 0;
+}
+
+#commandForms {
+  --tp-blade-value-width: clamp(105px, 8.5vw, 160px);
+}
+
+.commandForm {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 12px;
+}
+
+.log li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.log time {
+  color: var(--muted);
+}
+
+.log code,
+.log .outcome {
+  grid-column: 1 / -1;
+}
+
+.log code {
+  color: var(--muted);
+}
+
+.log .outcome {
+  color: var(--ok);
+}
+
+.log .failed .outcome,
+.log .failed code:nth-last-child(2) {
+  color: var(--failed);
+}
+
+/* Link */
+
+.link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 10px 10px;
+}
+
+#cutChoice {
+  min-width: 0;
+  max-width: 260px;
+}
+
+.cut li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  border-top: 1px solid var(--line);
+  color: var(--faked);
+}
+
+/* Controls */
+
+#systemTabs {
+  flex: none;
+  padding: 0 10px 8px;
+}
+
+#systems section {
+  padding: 0 10px 12px;
+}
+
+#systems h3 {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 6px 0;
+  background: var(--panel);
+}
+
+/* Half a window: the screen keeps the full width, the simulator goes below. */
+@media (max-width: 1240px) {
+  .bench {
+    grid-template-rows: max-content repeat(2, minmax(250px, 1fr));
+    grid-template-areas: 'stage stage' 'controls dock' 'signals signals';
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .playing progress {
+    display: none;
+  }
+}

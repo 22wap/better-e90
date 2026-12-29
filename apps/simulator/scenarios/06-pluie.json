@@ -1,0 +1,22 @@
+{
+  "label": "Averse sur la route",
+  "description": "La pluie grossit pendant 35 s puis s'arrête : essuie-glaces automatiques de plus en plus rapides, ciel qui s'assombrit, feux qui s'allument, chaussée glissante.",
+  "duration": 100,
+  "steps": [
+    { "at": 0, "inputs": { "body.remote": "unlock", "environment.wiperLever": "auto" } },
+    { "at": 0, "inputs": { "engine.warm": true } },
+    { "at": 1, "inputs": { "power.key": "inserted", "body.beltDriver": true } },
+    { "at": 2, "inputs": { "power.key": "on" } },
+    { "at": 4, "inputs": { "power.key": "start" } },
+    { "at": 6, "inputs": { "drive.handbrake": false } },
+    { "at": 7, "inputs": { "drive.targetSpeed": 80, "drive.autopilot": true } },
+    { "at": 20, "over": 15, "inputs": { "environment.rain": 30, "environment.brightness": 30, "environment.sun": 0 } },
+    { "at": 28, "over": 10, "inputs": { "drive.grip": 60 } },
+    { "at": 35, "over": 20, "inputs": { "environment.rain": 100, "environment.brightness": 12 } },
+    { "at": 42, "inputs": { "drive.targetSpeed": 60 } },
+    { "at": 65, "over": 15, "inputs": { "environment.rain": 0 } },
+    { "at": 68, "over": 20, "inputs": { "environment.brightness": 75, "environment.sun": 50 } },
+    { "at": 80, "over": 10, "inputs": { "drive.grip": 100 } },
+    { "at": 85, "inputs": { "environment.wiperLever": "off", "drive.targetSpeed": 80 } }
+  ]
+}

@@ -1,0 +1,110 @@
+import type { Confidence } from './source'
+
+/** `stop`: BMW asks to stop. `warning`: something is wrong or unsafe. `info`: nothing to repair. */
+export type CheckControlSeverity = 'info' | 'warning' | 'stop'
+
+export type CheckControlMessage = { label: string; severity: CheckControlSeverity; confidence: Confidence }
+
+const bench = (severity: CheckControlSeverity, label: string): CheckControlMessage => ({ label, severity, confidence: 'bench' })
+const documented = (severity: CheckControlSeverity, label: string): CheckControlMessage => ({ label, severity, confidence: 'documented' })
+
+/**
+ * Check-control messages by CC-ID, limited to what this car can show.
+ *
+ * Numbers and meanings: BMW's own E90 table, `Documents/E92 checkcontrol symbols.pdf` in
+ * github.com/superwofy/E9X-M-CAN-Integration-Module. `bench` marks the ones also seen on a real E90 cluster in
+ * `reference_tables/E90_KOMBI_CheckControl_and_KWP2000.csv` of github.com/sylvestermind/E90-KOMBI-Bench-with-SimHub-support.
+ * Where the two disagree (50, 308), BMW's table wins. 715 and 716 only exist in the bench file: the E90 table uses 14 to 17.
+ * The table swaps sides in its text for 123 and 133: the left side comes from its long message.
+ */
+export const checkControl: Readonly<Record<number, CheckControlMessage>> = {
+  14: documented('warning', 'Porte avant droite ouverte'),
+  15: documented('warning', 'Porte avant gauche ouverte'),
+  16: documented('warning', 'Porte arrière gauche ouverte'),
+  17: documented('warning', 'Porte arrière droite ouverte'),
+  18: documented('stop', 'Capot ouvert'),
+  19: documented('warning', 'Coffre ouvert'),
+  22: documented('warning', 'Démarreur en panne, ne pas couper le moteur'),
+  25: documented('info', 'Préchauffage en cours'),
+  26: documented('warning', 'Régulateur de vitesse en panne'),
+  27: documented('warning', "Niveau d'huile au minimum"),
+  28: documented('warning', "Niveau d'huile trop bas"),
+  29: documented('warning', 'Défaut moteur, puissance réduite'),
+  30: documented('stop', 'Défaut moteur grave'),
+  31: documented('warning', 'Émissions trop élevées'),
+  33: documented('warning', 'Défaut moteur, rouler doucement'),
+  34: documented('warning', 'Voyant moteur allumé'),
+  35: documented('warning', 'Antidérapage en panne'),
+  36: documented('info', 'Antidérapage désactivé'),
+  39: documented('stop', 'Moteur en surchauffe'),
+  42: bench('warning', 'Freinage et antidérapage en panne'),
+  46: documented('warning', 'Attacher la ceinture'),
+  49: documented('warning', 'Filtre à particules en défaut'),
+  50: documented('warning', 'Détecteur de crevaison en panne'),
+  55: documented('warning', 'Desserrer le frein à main'),
+  60: documented('warning', 'Compteur de vitesse en panne'),
+  62: documented('info', 'Vitesse limite dépassée'),
+  63: documented('stop', 'Crevaison'),
+  71: documented('warning', 'Plaquettes de frein usées'),
+  73: bench('warning', 'Direction assistée en panne'),
+  74: documented('stop', 'Liquide de frein trop bas'),
+  78: documented('info', 'Vitesse limite dépassée'),
+  79: bench('warning', 'Risque de verglas'),
+  91: documented('warning', 'Attacher la ceinture'),
+  97: bench('warning', 'Airbags et ceintures en défaut'),
+  111: documented('warning', 'Éclairage de plaque gauche grillé'),
+  113: documented('info', 'Veilleuses allumées'),
+  114: documented('warning', 'Antibrouillard arrière gauche grillé'),
+  115: documented('warning', 'Feu de recul droit grillé'),
+  116: documented('warning', 'Clignotant arrière gauche grillé'),
+  117: documented('warning', 'Feu de recul gauche grillé'),
+  118: documented('warning', 'Feu arrière droit grillé'),
+  119: documented('warning', 'Clignotant avant droit grillé'),
+  120: documented('warning', 'Feu de croisement gauche grillé'),
+  121: documented('warning', 'Feu de croisement droit grillé'),
+  122: documented('warning', 'Clignotant avant gauche grillé'),
+  123: documented('warning', 'Feu arrière gauche grillé'),
+  124: documented('warning', 'Répétiteur droit grillé'),
+  125: documented('warning', 'Clignotant arrière droit grillé'),
+  126: documented('warning', 'Antibrouillard avant droit grillé'),
+  127: documented('warning', 'Répétiteur gauche grillé'),
+  128: documented('warning', 'Feu de route gauche grillé'),
+  129: documented('warning', 'Antibrouillard arrière droit grillé'),
+  130: documented('warning', 'Feu de route droit grillé'),
+  131: documented('warning', 'Veilleuse avant gauche grillée'),
+  132: documented('warning', 'Veilleuse avant droite grillée'),
+  133: documented('warning', 'Feu arrière gauche grillé'),
+  134: documented('warning', 'Feu stop droit grillé'),
+  135: documented('warning', 'Troisième feu stop grillé'),
+  136: documented('warning', 'Feu stop gauche grillé'),
+  137: documented('warning', 'Éclairage de plaque droit grillé'),
+  138: documented('warning', 'Antibrouillard avant gauche grillé'),
+  164: documented('info', 'Liquide lave-glace bas'),
+  165: documented('info', 'Température extérieure basse'),
+  166: documented('warning', 'Liquide de refroidissement bas'),
+  167: documented('info', "Régler l'heure et la date"),
+  182: documented('warning', "Capteur de niveau d'huile en panne"),
+  184: documented('info', 'Antidérapage en mode DTC'),
+  207: bench('stop', 'Électronique centrale en panne'),
+  212: documented('stop', "Pression d'huile trop basse"),
+  213: documented('stop', 'Batterie non chargée'),
+  220: documented('warning', 'La batterie se vide vite'),
+  229: documented('warning', 'Batterie très faible'),
+  231: documented('stop', 'Éclairage en panne'),
+  247: documented('warning', 'Surveillance de la batterie en panne'),
+  257: documented('warning', 'Moteur trop chaud'),
+  275: documented('warning', 'Réserve de carburant'),
+  281: bench('info', 'Entretien à prévoir'),
+  284: documented('warning', 'Entretien dépassé'),
+  286: documented('warning', 'Autonomie faible'),
+  303: documented('info', "Appuyer sur l'embrayage pour démarrer"),
+  304: documented('warning', 'Batterie usée'),
+  305: documented('warning', 'Bornes de batterie à vérifier'),
+  306: documented('warning', 'Batterie très faible, confort coupé'),
+  308: documented('warning', 'Voyant de frein allumé'),
+  352: documented('warning', 'Freins trop chauds'),
+  353: documented('stop', 'Freins en surchauffe'),
+  354: documented('warning', 'Aide au démarrage en côte inactive'),
+  715: { label: 'Porte gauche ouverte', severity: 'warning', confidence: 'assumed' },
+  716: { label: 'Porte droite ouverte', severity: 'warning', confidence: 'assumed' },
+}

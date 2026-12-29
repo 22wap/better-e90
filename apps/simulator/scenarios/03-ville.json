@@ -1,0 +1,28 @@
+{
+  "label": "Boucle en ville",
+  "description": "Conduite calme à 50 et 30 km/h, clignotants, virages et deux arrêts : le stop-start coupe puis relance le moteur. Recommence sans fin.",
+  "loop": true,
+  "duration": 115,
+  "steps": [
+    { "at": 0, "inputs": { "body.remote": "unlock" } },
+    { "at": 0, "inputs": { "engine.warm": true } },
+    { "at": 1, "inputs": { "power.key": "inserted", "body.beltDriver": true } },
+    { "at": 2, "inputs": { "power.key": "on" } },
+    { "at": 4, "inputs": { "power.key": "start" } },
+    { "at": 6, "inputs": { "drive.handbrake": false } },
+    { "at": 7, "inputs": { "drive.targetSpeed": 50, "drive.autopilot": true } },
+    { "at": 24, "inputs": { "lights.indicatorLever": "left" } },
+    { "at": 25, "inputs": { "drive.targetSpeed": 25 } },
+    { "at": 29, "over": 2, "inputs": { "drive.steering": 120 } },
+    { "at": 32, "over": 2, "inputs": { "drive.steering": 0 } },
+    { "at": 36, "inputs": { "lights.indicatorLever": "off", "drive.targetSpeed": 50 } },
+    { "at": 46, "inputs": { "drive.targetSpeed": 0 } },
+    { "at": 65, "inputs": { "drive.targetSpeed": 30 } },
+    { "at": 78, "inputs": { "lights.indicatorLever": "right" } },
+    { "at": 80, "inputs": { "drive.targetSpeed": 20 } },
+    { "at": 84, "over": 2, "inputs": { "drive.steering": -130 } },
+    { "at": 87, "over": 2, "inputs": { "drive.steering": 0 } },
+    { "at": 91, "inputs": { "lights.indicatorLever": "off", "drive.targetSpeed": 40 } },
+    { "at": 100, "inputs": { "drive.targetSpeed": 0 } }
+  ]
+}

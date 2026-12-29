@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Banc d’essai E90</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <h1>Banc d’essai E90</h1>
+      <div class="group live">
+        <output id="clock" title="Temps simulé depuis le départ">0:00,0</output>
+        <div id="pace" class="segmented" role="group" aria-label="Vitesse du temps">
+          <button type="button" data-factor="0">Pause</button>
+          <button type="button" data-factor="1">1×</button>
+          <button type="button" data-factor="5">5×</button>
+          <button type="button" data-factor="20">20×</button>
+        </div>
+        <button id="reset" type="button" title="Voiture de départ : entrées par défaut, rien de forcé">Réinitialiser</button>
+      </div>
+      <div id="playing" class="group playing live" hidden>
+        <span></span>
+        <time></time>
+        <progress></progress>
+        <button type="button">Arrêter</button>
+      </div>
+      <output id="screens"></output>
+      <output id="connection"></output>
+    </header>
+
+    <main id="bench" class="bench">
+      <section id="stage" class="stage" aria-label="Écran de la voiture">
+        <div class="caption">
+          <h2>Écran de la voiture</h2>
+          <span>1920 × 720 · tactile, cliquez dedans</span>
+          <output id="zoom" title="Échelle de l’écran"></output>
+          <button id="real" type="button" aria-pressed="false">1:1</button>
+          <button id="reload" type="button" title="Recharger l’écran">Recharger</button>
+          <a id="alone" target="_blank" rel="noopener">Ouvrir seul</a>
+        </div>
+        <div class="viewport">
+          <iframe id="screen" title="Écran de la voiture" width="1920" height="720" allow="autoplay; fullscreen"></iframe>
+          <p id="absent"></p>
+        </div>
+      </section>
+
+      <section class="panel signals live" aria-labelledby="signalsTitle">
+        <h2 id="signalsTitle">Ce que la voiture envoie à l’écran</h2>
+        <div class="tools">
+          <input id="filter" type="search" placeholder="Filtrer : nom, clé, trame…" aria-label="Filtrer les valeurs" spellcheck="false" />
+          <select id="domain" aria-label="Domaine"></select>
+          <label><input id="onlyForced" type="checkbox" /> Forcés seulement</label>
+          <output id="count" class="muted"></output>
+          <button id="releaseAll" type="button" class="faked" hidden></button>
+        </div>
+        <div class="scroll">
+          <table id="signals">
+            <colgroup>
+              <col class="label" />
+              <col class="key" />
+              <col class="value" />
+              <col class="source" />
+              <col class="confidence" />
+              <col class="actions" />
+            </colgroup>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel dock live" aria-labelledby="dockTitle">
+        <h2 id="dockTitle">Mettre l’écran à l’épreuve</h2>
+        <div class="tools">
+          <div id="dockTabs" class="segmented wrap" role="group" aria-label="Volet">
+            <button type="button" data-tab="scenarios">Scénarios</button>
+            <button type="button" data-tab="commands">Demandes de l’écran</button>
+            <button type="button" data-tab="link">Pannes de liaison</button>
+          </div>
+        </div>
+        <div id="scenarios" class="scroll"></div>
+        <div id="commands" class="commands">
+          <div id="commandList" class="commandList" role="group" aria-label="Commande à envoyer"></div>
+          <div class="commandSide">
+            <div id="commandForms"></div>
+            <h3>Journal</h3>
+            <ol id="log" class="log scroll"></ol>
+          </div>
+        </div>
+        <div id="link" class="scroll link">
+          <div id="linkControls"></div>
+          <h3>Signaux coupés</h3>
+          <p class="muted">La voiture ne les donne plus : l’écran reçoit « rien » à la place de leur valeur.</p>
+          <div class="row">
+            <select id="cutChoice" aria-label="Signal à couper"></select>
+            <button id="restoreAll" type="button" hidden>Tout rétablir</button>
+          </div>
+          <ul id="cut" class="cut"></ul>
+        </div>
+      </section>
+
+      <aside class="panel controls live" aria-labelledby="controlsTitle">
+        <h2 id="controlsTitle">Simulateur : ce que fait la voiture</h2>
+        <div class="tools">
+          <button id="keyboard" type="button" aria-pressed="false" disabled>Conduire au clavier</button>
+          <span id="keyboardHint" class="muted">↑ gaz, ↓ frein, ← → volant</span>
+        </div>
+        <div id="systemTabs" class="segmented wrap" role="group" aria-label="Système"></div>
+        <div id="systems" class="scroll"></div>
+      </aside>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

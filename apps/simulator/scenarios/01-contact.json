@@ -1,0 +1,14 @@
+{
+  "label": "Réveil et démarrage",
+  "description": "La voiture dort, puis télécommande, porte, contact, ceinture et démarrage : l'écran se réveille, l'éclairage intérieur s'allume, l'aiguille monte puis se stabilise au ralenti.",
+  "duration": 24,
+  "steps": [
+    { "at": 2, "inputs": { "body.remote": "unlock" } },
+    { "at": 4, "inputs": { "body.doorFrontLeft": true } },
+    { "at": 8, "inputs": { "body.doorFrontLeft": false } },
+    { "at": 10, "inputs": { "power.key": "inserted" } },
+    { "at": 12, "inputs": { "power.key": "on" } },
+    { "at": 14, "inputs": { "body.beltDriver": true } },
+    { "at": 16, "inputs": { "power.key": "start" } }
+  ]
+}

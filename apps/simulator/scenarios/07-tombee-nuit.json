@@ -1,0 +1,21 @@
+{
+  "label": "Tombée de la nuit",
+  "description": "La lumière baisse en roulant : les feux s'allument seuls, l'écran passe en nuit, puis appel de phares, feux de route et retour en croisement.",
+  "duration": 90,
+  "steps": [
+    { "at": 0, "inputs": { "body.remote": "unlock", "environment.brightness": 60, "environment.sun": 20, "power.startAt": "2026-01-15T17:25:00" } },
+    { "at": 0, "inputs": { "engine.warm": true } },
+    { "at": 1, "inputs": { "power.key": "inserted", "body.beltDriver": true } },
+    { "at": 2, "inputs": { "power.key": "on" } },
+    { "at": 4, "inputs": { "power.key": "start" } },
+    { "at": 6, "inputs": { "drive.handbrake": false } },
+    { "at": 7, "inputs": { "drive.targetSpeed": 80, "drive.autopilot": true } },
+    { "at": 12, "over": 35, "inputs": { "environment.brightness": 2, "environment.sun": 0 } },
+    { "at": 15, "over": 35, "inputs": { "environment.temperature": 9 } },
+    { "at": 55, "inputs": { "lights.highBeam": true } },
+    { "at": 68, "inputs": { "lights.highBeam": false } },
+    { "at": 74, "inputs": { "lights.flash": true } },
+    { "at": 74.5, "inputs": { "lights.flash": false } },
+    { "at": 78, "over": 8, "inputs": { "lights.dashDimmer": 50 } }
+  ]
+}

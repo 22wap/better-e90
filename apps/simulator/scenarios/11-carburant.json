@@ -1,0 +1,28 @@
+{
+  "label": "Réserve puis plein",
+  "description": "Le réservoir passe en réserve sur la route et l'alerte apparaît, puis arrêt à la pompe : contact coupé, 45 L versés, jauge et autonomie remontées et alerte disparue au redémarrage.",
+  "duration": 115,
+  "steps": [
+    { "at": 0, "inputs": { "body.remote": "unlock", "trip.startFuel": 8.05 } },
+    { "at": 0, "inputs": { "engine.warm": true } },
+    { "at": 1, "inputs": { "power.key": "inserted", "body.beltDriver": true } },
+    { "at": 2, "inputs": { "power.key": "on" } },
+    { "at": 4, "inputs": { "power.key": "start" } },
+    { "at": 6, "inputs": { "drive.handbrake": false } },
+    { "at": 7, "inputs": { "drive.targetSpeed": 110, "drive.autopilot": true } },
+    { "at": 50, "inputs": { "drive.targetSpeed": 0 } },
+    { "at": 68, "inputs": { "drive.handbrake": true } },
+    { "at": 69, "inputs": { "power.key": "inserted", "drive.autopilot": false } },
+    { "at": 70, "inputs": { "power.key": "out", "body.beltDriver": false } },
+    { "at": 71, "inputs": { "body.doorFrontLeft": true } },
+    { "at": 73, "inputs": { "body.doorFrontLeft": false } },
+    { "at": 75, "over": 18, "inputs": { "trip.refuel": 45 } },
+    { "at": 95, "inputs": { "body.doorFrontLeft": true } },
+    { "at": 97, "inputs": { "body.doorFrontLeft": false } },
+    { "at": 98, "inputs": { "power.key": "inserted", "body.beltDriver": true } },
+    { "at": 99, "inputs": { "power.key": "on" } },
+    { "at": 101, "inputs": { "power.key": "start" } },
+    { "at": 103, "inputs": { "drive.handbrake": false } },
+    { "at": 104, "inputs": { "drive.targetSpeed": 50, "drive.autopilot": true } }
+  ]
+}

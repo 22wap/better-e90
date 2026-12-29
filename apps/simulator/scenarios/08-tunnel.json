@@ -1,0 +1,18 @@
+{
+  "label": "Tunnel",
+  "description": "Plein soleil, puis 20 s dans le noir et retour au jour : l'écran et les feux doivent réagir vite, sans clignoter.",
+  "duration": 60,
+  "steps": [
+    { "at": 0, "inputs": { "body.remote": "unlock", "environment.brightness": 95, "environment.sun": 80 } },
+    { "at": 0, "inputs": { "engine.warm": true } },
+    { "at": 1, "inputs": { "power.key": "inserted", "body.beltDriver": true } },
+    { "at": 2, "inputs": { "power.key": "on" } },
+    { "at": 4, "inputs": { "power.key": "start" } },
+    { "at": 6, "inputs": { "drive.handbrake": false } },
+    { "at": 7, "inputs": { "drive.targetSpeed": 90, "drive.autopilot": true } },
+    { "at": 28, "over": 1, "inputs": { "environment.brightness": 4, "environment.sun": 0 } },
+    { "at": 28.5, "inputs": { "drive.targetSpeed": 70 } },
+    { "at": 48, "over": 1, "inputs": { "environment.brightness": 95, "environment.sun": 80 } },
+    { "at": 49, "inputs": { "drive.targetSpeed": 90 } }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@e90/simulator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "sim": "bun --watch src/main.ts",
+    "web": "vite --host --port 5173",
+    "check": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": { "@e90/protocol": "workspace:*", "tweakpane": "^4.0.5" },
+  "devDependencies": { "@tweakpane/core": "^2.0.5", "@types/bun": "latest", "typescript": "^5.9.0", "vite": "^8.4.6" }
+}

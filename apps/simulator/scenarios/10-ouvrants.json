@@ -1,0 +1,32 @@
+{
+  "label": "Tous les ouvrants",
+  "description": "À l'arrêt, chaque porte, le coffre, le capot puis chaque vitre s'ouvrent et se ferment à tour de rôle. Vérifier que le bon élément bouge du bon côté, puis les rétroviseurs.",
+  "duration": 80,
+  "steps": [
+    { "at": 0, "inputs": { "body.remote": "unlock" } },
+    { "at": 2, "inputs": { "power.key": "inserted" } },
+    { "at": 3, "inputs": { "power.key": "on" } },
+    { "at": 6, "inputs": { "body.doorFrontLeft": true } },
+    { "at": 10, "inputs": { "body.doorFrontLeft": false } },
+    { "at": 11, "inputs": { "body.doorFrontRight": true } },
+    { "at": 15, "inputs": { "body.doorFrontRight": false } },
+    { "at": 16, "inputs": { "body.doorRearLeft": true } },
+    { "at": 20, "inputs": { "body.doorRearLeft": false } },
+    { "at": 21, "inputs": { "body.doorRearRight": true } },
+    { "at": 25, "inputs": { "body.doorRearRight": false } },
+    { "at": 26, "inputs": { "body.boot": true } },
+    { "at": 30, "inputs": { "body.boot": false } },
+    { "at": 31, "inputs": { "body.bonnet": true } },
+    { "at": 35, "inputs": { "body.bonnet": false } },
+    { "at": 36, "inputs": { "body.windowFrontLeft": 100 } },
+    { "at": 41, "inputs": { "body.windowFrontLeft": 0 } },
+    { "at": 42, "inputs": { "body.windowFrontRight": 100 } },
+    { "at": 47, "inputs": { "body.windowFrontRight": 0 } },
+    { "at": 48, "inputs": { "body.windowRearLeft": 100 } },
+    { "at": 53, "inputs": { "body.windowRearLeft": 0 } },
+    { "at": 54, "inputs": { "body.windowRearRight": 100 } },
+    { "at": 59, "inputs": { "body.windowRearRight": 0 } },
+    { "at": 66, "inputs": { "body.mirrorsFolded": true } },
+    { "at": 72, "inputs": { "body.mirrorsFolded": false } }
+  ]
+}

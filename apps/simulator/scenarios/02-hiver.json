@@ -1,0 +1,22 @@
+{
+  "label": "Matin d'hiver",
+  "description": "-6 °C, moteur et habitacle gelés : alerte verglas, dégivrage avant et arrière, puis départ prudent où l'antidérapage intervient. L'eau monte lentement et la soufflerie reste froide.",
+  "duration": 118,
+  "steps": [
+    { "at": 0, "force": { "power.batteryTemperature": -6 } },
+    { "at": 0, "inputs": { "environment.temperature": -6, "environment.brightness": 35, "environment.sun": 5, "drive.grip": 45, "body.remote": "unlock", "power.startAt": "2026-01-15T07:40:00" } },
+    { "at": 1, "release": ["power.batteryTemperature"] },
+    { "at": 2, "inputs": { "body.doorFrontLeft": true } },
+    { "at": 5, "inputs": { "body.doorFrontLeft": false } },
+    { "at": 6, "inputs": { "power.key": "inserted", "body.beltDriver": true } },
+    { "at": 8, "inputs": { "power.key": "on" } },
+    { "at": 13, "inputs": { "power.key": "start" } },
+    { "at": 17, "inputs": { "climate.defrostFront": true, "climate.defrostRear": true } },
+    { "at": 20, "inputs": { "climate.setpointLeft": 23, "climate.setpointRight": 23 } },
+    { "at": 45, "inputs": { "drive.handbrake": false } },
+    { "at": 46, "inputs": { "drive.autopilot": true, "drive.targetSpeed": 30 } },
+    { "at": 65, "inputs": { "drive.targetSpeed": 50 } },
+    { "at": 80, "inputs": { "climate.defrostFront": false, "climate.defrostRear": false } },
+    { "at": 98, "inputs": { "drive.targetSpeed": 0 } }
+  ]
+}
