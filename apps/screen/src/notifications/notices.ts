@@ -76,9 +76,9 @@ function useStandingNotices(telltales: Ref<readonly Telltale[]>, telltalesShown:
 
 /** What the notification stack shows right now. */
 export function useNotices() {
-  const { revealed, app, mode } = useStage()
+  const { homeSeen, revealed, app, mode } = useStage()
   const telltales = useTelltales()
-  const telltalesShown = computed(() => !app.value && mode.value !== 'plan')
+  const telltalesShown = computed(() => homeSeen.value && mode.value !== 'plan')
   const queue = createQueue()
   const visible = shallowRef<readonly Notice[]>([])
   const seconds = () => performance.now() / 1000

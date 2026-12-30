@@ -102,7 +102,7 @@ test('inside an app, what threatens the engine or the road is told even when onl
   host.provide(carKey, createCar({ ...link, open: events => ((car = events), () => {}) }))
   host.provide(deviceKey, createDevice({ ...link, open: (_: LinkEvents<Partial<DeviceState>>) => () => {} }))
   host.provide(navigationKey, { status: ref('idle'), destination: ref(null) } as unknown as Navigation)
-  host.provide(stageKey, { revealed: ref(true), app: ref('media'), mode: ref('drive'), movement: ref('rolling') } as unknown as Stage)
+  host.provide(stageKey, { homeSeen: ref(false), revealed: ref(true), app: ref('media'), mode: ref('drive'), movement: ref('rolling') } as unknown as Stage)
   const scope = effectScope()
   const { visible } = host.runWithContext(() => scope.run(useNotices)!)
 

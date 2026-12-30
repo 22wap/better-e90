@@ -13,6 +13,7 @@ import {
   SkipBack,
   SkipForward,
   Smartphone,
+  SquareParking,
 } from 'lucide-vue-next'
 import { computed, type Component } from 'vue'
 import { useTargets } from '../../../actions/targets'
@@ -65,6 +66,7 @@ export function useButtonActions() {
       icon: CarFront,
       choices: [
         { action: { do: 'home' }, label: 'Accueil', icon: CarFront },
+        { action: { do: 'parking' }, label: 'Vue de stationnement', detail: 'Caméra et capteurs, à moins de 10 km/h', icon: SquareParking },
         { action: { do: 'plan' }, label: 'Destination', detail: 'Choisir où aller, à l’arrêt', icon: MapPin },
         trip('home', 'Aller au domicile', House),
         trip('work', 'Aller au travail', BriefcaseBusiness),

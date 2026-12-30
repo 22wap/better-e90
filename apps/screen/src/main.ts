@@ -19,7 +19,10 @@ const parameters = new URLSearchParams(location.search)
 const address = (name: 'car' | 'device') => parameters.get(name) ?? `ws://${location.hostname}:4100/${name}`
 
 const car = createCar(webSocketLink(address('car'), (message: Extract<CarMessage, { type: 'signals' }>) => message.values))
-const device = createDevice(webSocketLink(address('device'), (message: Extract<DeviceMessage, { type: 'state' }>) => message.state))
+const device = createDevice(
+  webSocketLink(address('device'), (message: Extract<DeviceMessage, { type: 'state' }>) => message.state),
+  address('device'),
+)
 
 // Without this the starting animation could flash on a head unit whose display is off.
 await Promise.race([device.ready, new Promise(resolve => setTimeout(resolve, HEAD_UNIT_WAIT_MS))])

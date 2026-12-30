@@ -9,6 +9,8 @@ export type ButtonAction =
         | 'home'
         /** Choose where to go. */
         | 'plan'
+        /** The view of what is around the car, at low speed: opens or closes it. */
+        | 'parking'
         | 'assistant'
         | 'playPause'
         | 'nextTrack'
@@ -50,6 +52,22 @@ export type Preferences = {
   tripProposal: 'off' | 'ask' | 'start'
   /** `zones`: a stretch of road to be careful on. `exact`: the very place, chosen by the driver under their own responsibility. */
   dangerZones: 'off' | 'zones' | 'exact'
+  /** The edge of the screen glows red, softly, when a danger comes near. */
+  dangerGlow: boolean
+  /** Beeps when something is near the car. To be cut when the car already beeps by itself. */
+  parkingBeeps: boolean
+  /** 0..100 */
+  parkingVolume: number
+  /** Also shows the sensors when creeping forward towards something, not only in reverse. */
+  parkingAhead: boolean
+  /** The address of a Wi-Fi reversing camera, empty to take the one of the head unit. */
+  cameraAddress: string
+  /** The camera shows what is on the left on the right: its picture has to be turned. */
+  cameraFlipped: boolean
+  /** Lines on the picture that say where the car goes. */
+  cameraGuides: boolean
+  /** Where the camera stands and what it sees: cm above the ground, degrees under the horizon, degrees from side to side. */
+  cameraPose: { height: number; tilt: number; width: number }
   /** The assistant answers aloud, not only in writing. */
   assistantVoice: boolean
   /** Where the assistant understands: `auto` is online when it can, on board otherwise. */
@@ -83,6 +101,14 @@ export const defaultPreferences = (): Preferences => ({
   },
   tripProposal: 'ask',
   dangerZones: 'zones',
+  dangerGlow: true,
+  parkingBeeps: true,
+  parkingVolume: 60,
+  parkingAhead: true,
+  cameraAddress: '',
+  cameraFlipped: false,
+  cameraGuides: true,
+  cameraPose: { height: 90, tilt: 35, width: 120 },
   assistantVoice: true,
   assistantEngine: 'auto',
 })

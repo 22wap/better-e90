@@ -16,6 +16,7 @@ export const readingDomains = {
   body: 'Carrosserie',
   lights: 'Éclairage',
   controls: 'Boutons',
+  parking: 'Stationnement',
 }
 export type ReadingDomain = keyof typeof readingDomains
 

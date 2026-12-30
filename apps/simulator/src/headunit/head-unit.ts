@@ -3,6 +3,7 @@ import type { Engine } from '../engine/engine'
 import type { HeadUnitAction } from '../server/control'
 import { deviceArgumentsError, isDeviceCommand } from './arguments'
 import { BluetoothAdapter } from './bluetooth'
+import { Camera } from './camera'
 import { Screen } from './display'
 import { Player } from './player'
 import { Positioning } from './position'
@@ -25,6 +26,7 @@ export class HeadUnit {
   private readonly projection = new Projector()
   private readonly wifi = new WifiAdapter()
   private readonly display = new Screen()
+  private readonly camera = new Camera()
   private carAwake = false
 
   private readonly handlers: Handlers = {
@@ -66,6 +68,7 @@ export class HeadUnit {
       wifi: this.wifi.current,
       display: this.display.current,
       system,
+      rearCamera: this.camera.current,
     }
   }
 
@@ -117,6 +120,8 @@ export class HeadUnit {
         return action.open ? this.projection.show() : this.projection.hide()
       case 'satellites':
         return this.position.setSatellites(action.visible)
+      case 'camera':
+        return this.camera.plug(action.plugged)
       case 'moveTo':
         return this.position.moveTo([action.longitude, action.latitude], action.road)
     }

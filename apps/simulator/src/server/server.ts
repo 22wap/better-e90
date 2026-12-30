@@ -173,6 +173,7 @@ export function startServer(port: number, scenarios: Record<string, Scenario>, h
         faults,
         scenario: player.current,
         screens: carEndpoint.size,
+        surroundings: { pose: engine.surroundings.pose, obstacles: engine.surroundings.obstacles },
         headUnit: { ...headUnit.state, satellites: headUnit.satellites, followingRoute: headUnit.followingRoute },
       })
     }

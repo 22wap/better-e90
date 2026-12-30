@@ -1,5 +1,6 @@
 import type { CommandArgs, CommandName, FieldMap, FieldValue, SignalKey, SignalValue } from '@e90/protocol'
 import type { Drivetrain } from './drivetrain'
+import type { Surroundings } from './surroundings'
 
 export type InputValues<I extends FieldMap> = { [K in keyof I]: FieldValue<I[K]> }
 
@@ -27,7 +28,7 @@ export type SystemInstance<I extends FieldMap> = {
 }
 
 /** What parts of the car share physically and the car never publishes. */
-export type Mechanics = { drivetrain: Drivetrain; /** It gives no current any more. */ alternatorDead: boolean }
+export type Mechanics = { drivetrain: Drivetrain; /** It gives no current any more. */ alternatorDead: boolean; surroundings: Surroundings }
 
 /** One part of the car. It owns the signals of its domain and reads the others through `ctx.get`. */
 export type System<I extends FieldMap = FieldMap> = {

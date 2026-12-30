@@ -7,7 +7,7 @@ import { useStage } from './stage'
 
 const STEPS = 24
 
-const { boot } = useStage()
+const { boot, phase } = useStage()
 const logo = useTemplateRef('logo')
 const place = `translate(${bootLayout.carX}px, ${bootLayout.carY}px) scale(${LOGO_RADIUS / 100})`
 
@@ -23,7 +23,7 @@ watch(logo, svg => {
 
 <!-- Exactly where the camera sees the badge of the 3D car at that moment: one melts into the other. -->
 <template>
-  <svg v-if="boot" ref="logo" width="1920" height="720" :style="{ opacity: boot.logo }">
+  <svg v-if="boot" v-show="phase === 'boot'" ref="logo" width="1920" height="720" :style="{ opacity: boot.logo }">
     <g :style="{ transform: place }">
       <path
         v-for="({ d, fill, angle }, index) in roundel"

@@ -12,12 +12,14 @@ export type Device = {
   topic<T extends DeviceTopic>(topic: T): Readonly<ShallowRef<DeviceState[T]>>
   player: ReturnType<typeof createPlayer>
   send: DeviceLink['send']
+  /** Where the head unit answers, for what it serves by relative addresses. */
+  address: string
   /** Resolves with the first answer of the head unit. */
   ready: Promise<void>
   close(): void
 }
 
-export function createDevice(link: DeviceLink): Device {
+export function createDevice(link: DeviceLink, address = ''): Device {
   const status = ref<LinkStatus>('connecting')
   const identity = shallowRef<LinkIdentity | null>(null)
   const topics: { [T in DeviceTopic]: ShallowRef<DeviceState[T]> } = {
@@ -28,6 +30,7 @@ export function createDevice(link: DeviceLink): Device {
     wifi: shallowRef(null),
     display: shallowRef(null),
     system: shallowRef(null),
+    rearCamera: shallowRef(null),
   }
 
   const { promise: ready, resolve: setReady } = Promise.withResolvers<void>()
@@ -46,7 +49,7 @@ export function createDevice(link: DeviceLink): Device {
     },
   })
 
-  return { status: readonly(status), identity, topic: topic => topics[topic], player: createPlayer(topics.media, link.send), send: link.send, ready, close }
+  return { status: readonly(status), identity, topic: topic => topics[topic], player: createPlayer(topics.media, link.send), send: link.send, address, ready, close }
 }
 
 export const deviceKey: InjectionKey<Device> = Symbol('device')

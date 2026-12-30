@@ -1,10 +1,11 @@
 import { computed, inject, onScopeDispose, reactive, readonly, ref, shallowRef, watch, type ComputedRef, type InjectionKey, type Ref, type ShallowRef } from 'vue'
 import { useDisplay } from '../device'
-import { useEngine, useHandbrake, useIgnition, useLock, useSpeed } from '../car'
+import { useEngine, useHandbrake, useIgnition, useLock, useParkingSensors, useReverse, useSpeed } from '../car'
 import { usePreferences } from '../preferences/preferences'
 import { bootFrame, LOGO_ALONE, type BootFrame } from './boot'
 import { bootLayout, ease, layouts, mix, type HomeMode, type Layout } from './layouts'
 import { createLighting, type Light } from './lighting'
+import { createManoeuvre, type ParkingView } from './manoeuvre'
 import { createMovement, type Movement } from './movement'
 
 export type AppName = 'media' | 'data' | 'settings'
@@ -14,8 +15,9 @@ export type AppName = 'media' | 'data' | 'settings'
  * - boot: the starting animation is playing, it cannot be skipped
  * - home: car and map
  * - app: one full-screen app
+ * - parking: what is around the car, over all the rest, the starting animation included
  */
-export type Phase = 'off' | 'boot' | 'home' | 'app'
+export type Phase = 'off' | 'boot' | 'home' | 'app' | 'parking'
 
 export type Stage = {
   phase: ComputedRef<Phase>
@@ -30,6 +32,10 @@ export type Stage = {
   views: Readonly<Record<AppName, string | null>>
   /** False until the starting animation lets the figures in. */
   revealed: Readonly<Ref<boolean>>
+  /** What shows of the surroundings of the car: `full` goes with the phase of that name, `card` stands in a corner of any other. */
+  parking: Readonly<Ref<ParkingView>>
+  /** Some part of the home is in sight: when not, nothing of it may run. */
+  homeSeen: ComputedRef<boolean>
   /** Something is on its way to its place. */
   moving: Readonly<Ref<boolean>>
   /** The starting animation at this instant, null the rest of the time. */
@@ -43,6 +49,9 @@ export type Stage = {
   goHome(): void
   /** To choose where to go. Only at a standstill: when rolling, brings the home back and nothing more. */
   openPlan(): void
+  /** Shows what is around the car, or sends it away. Refused when driving faster than one parks; in reverse it stays. */
+  toggleParking(): void
+  closeParking(): void
   /** Ends the current transition at once. */
   skip(): void
   /** The 3D car has its first picture, the map its first complete one: the starting animation waits for both. */
@@ -54,6 +63,8 @@ export type Stage = {
 
 export const TRANSITION_MS = 1100
 const TICK_MS = 250
+/** km/h over which one does not park. */
+const PARKING_SPEED = 10
 /** The starting animation holds for the car and the map: without them it would freeze. Both also say so when they fail, this is only for one that hangs. */
 const PREPARATION_MS = 15_000
 
@@ -68,6 +79,8 @@ export function homeMode(movement: Movement, planning: boolean): HomeMode {
 export function createStage(): Stage {
   const { displayed: speed } = useSpeed()
   const { engaged: handbrake } = useHandbrake()
+  const { engaged: reverse } = useReverse()
+  const { nearest } = useParkingSensors()
   const { terminal, awake, on: ignition } = useIgnition()
   const { running } = useEngine()
   const { locked } = useLock()
@@ -91,6 +104,17 @@ export function createStage(): Stage {
 
   const detector = createMovement()
   const movement = ref<Movement>('parked')
+  const manoeuvre = createManoeuvre()
+  const parking = ref<ParkingView>(null)
+
+  function lookAround() {
+    const input = { reverse: reverse.value, speed: speed.value, handbrake: handbrake.value === true, nearest: nearest.value }
+    const next = manoeuvre.update(input, performance.now() / 1000)
+    parking.value = lit.value && (next === 'full' || preferences.parkingAhead) ? next : null
+  }
+  // At once: whoever goes backwards does not wait.
+  watch([reverse, lit], lookAround, { immediate: true })
+
   watch(
     lit,
     (on, _, onCleanup) => {
@@ -98,6 +122,7 @@ export function createStage(): Stage {
       const timer = setInterval(() => {
         const input = { speed: speed.value, handbrake: handbrake.value === true, ignition: ignition.value }
         movement.value = detector.update(input, performance.now() / 1000)
+        lookAround()
       }, TICK_MS)
       onCleanup(() => clearInterval(timer))
     },
@@ -109,7 +134,11 @@ export function createStage(): Stage {
   const planning = ref(false)
   const boot = shallowRef<BootFrame | null>(null)
   const revealed = ref(false)
-  const phase = computed<Phase>(() => (!lit.value ? 'off' : boot.value ? 'boot' : app.value ? 'app' : 'home'))
+  const phase = computed<Phase>(() => {
+    if (!lit.value) return 'off'
+    if (parking.value === 'full') return 'parking'
+    return boot.value ? 'boot' : app.value ? 'app' : 'home'
+  })
   const mode = computed(() => homeMode(movement.value, planning.value))
 
   const listeners = new Set<(layout: Readonly<Layout>) => void>()
@@ -182,6 +211,18 @@ export function createStage(): Stage {
     planning.value = false
   }
 
+  function closeParking() {
+    manoeuvre.close()
+    lookAround()
+  }
+
+  function toggleParking() {
+    if (parking.value === 'full') return closeParking()
+    if (!lit.value || (speed.value ?? 0) > PARKING_SPEED) return
+    manoeuvre.ask()
+    lookAround()
+  }
+
   function openPlan() {
     app.value = null
     planAsked = boot.value !== null && revealed.value
@@ -234,6 +275,8 @@ export function createStage(): Stage {
     app: readonly(app),
     views: readonly(views),
     revealed: readonly(revealed),
+    parking: readonly(parking),
+    homeSeen: computed(() => phase.value === 'home' || phase.value === 'boot'),
     moving: readonly(moving),
     boot,
     layout,
@@ -244,12 +287,21 @@ export function createStage(): Stage {
     },
     open(name, view) {
       if (boot.value || !lit.value) return
+      closeParking()
       goHome()
       app.value = name
       if (view !== undefined) views[name] = view
     },
-    goHome,
-    openPlan,
+    goHome() {
+      closeParking()
+      goHome()
+    },
+    openPlan() {
+      closeParking()
+      openPlan()
+    },
+    toggleParking,
+    closeParking,
     skip,
     carReady: () => void (carIsReady.value = true),
     mapReady: () => void (mapIsReady.value = true),

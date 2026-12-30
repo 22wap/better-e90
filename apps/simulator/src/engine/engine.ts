@@ -13,6 +13,7 @@ import {
   type SignalValues,
 } from '@e90/protocol'
 import { createDrivetrain } from './drivetrain'
+import { Surroundings } from './surroundings'
 import type { CommandHandler, Context, Mechanics, System, SystemInstance } from './system'
 
 type Running = { system: System; instance: SystemInstance<any>; context: Context<any>; inputs: Record<string, AnyValue> }
@@ -22,6 +23,7 @@ export const STEP_SECONDS = 1 / 50
 
 export class Engine {
   time = 0
+  surroundings!: Surroundings
   private values!: SignalValues
   private running!: Running[]
   private readonly forced = new Map<SignalKey, AnyValue>()
@@ -35,7 +37,8 @@ export class Engine {
     this.time = 0
     this.forced.clear()
     this.values = Object.fromEntries(signalKeys.map(key => [key, signals[key].default])) as SignalValues
-    const mechanics: Mechanics = { drivetrain: createDrivetrain(), alternatorDead: false }
+    this.surroundings = new Surroundings()
+    const mechanics: Mechanics = { drivetrain: createDrivetrain(), alternatorDead: false, surroundings: this.surroundings }
     this.running = this.systems.map(system => {
       const inputs = Object.fromEntries(Object.entries(system.inputs).map(([key, field]) => [key, field.default]))
       const context: Context<any> = {

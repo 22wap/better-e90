@@ -37,6 +37,9 @@ export function useActions() {
         case 'plan':
           uncover()
           return stage.openPlan()
+        case 'parking':
+          uncover()
+          return stage.toggleParking()
         case 'open':
           uncover()
           return stage.open(action.app, action.view ?? undefined)

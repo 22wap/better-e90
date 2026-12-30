@@ -7,11 +7,14 @@ import { drive } from './drive'
 import { engine } from './engine'
 import { environment } from './environment'
 import { lights } from './lights'
+import { parking } from './parking'
 import { power } from './power'
 import { trip } from './trip'
 
+export { NOTHING_NEAR } from './parking'
+
 /** Every value the car API can give, by key. */
-export const signals = { ...power, ...drive, ...engine, ...body, ...lights, ...climate, ...environment, ...trip, ...alerts, ...controls }
+export const signals = { ...power, ...drive, ...engine, ...body, ...lights, ...climate, ...environment, ...trip, ...alerts, ...controls, ...parking }
 
 export type SignalKey = keyof typeof signals
 export type SignalValue<K extends SignalKey> = FieldValue<(typeof signals)[K]>

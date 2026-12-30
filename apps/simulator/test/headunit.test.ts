@@ -114,7 +114,7 @@ test('a playing song is told again only when it is not where the screen counts i
   const { headUnit, run } = bench()
   const feed = new DeviceFeed()
   headUnit.command('media.play', {})
-  expect(Object.keys(feed.next(headUnit.state, 0)!)).toHaveLength(7)
+  expect(Object.keys(feed.next(headUnit.state, 0)!)).toHaveLength(8)
   run(10)
   expect(feed.next(headUnit.state, 10)).toBeNull()
   // The simulation is paused: the screen went on counting alone.
@@ -236,7 +236,7 @@ test('/device greets, tells everything, then obeys, even when the box of the car
     })
   await until(() => seen.length >= 2)
   expect(seen[0]).toMatchObject({ type: 'hello', name: 'Poste simulé' })
-  expect(seen[1]!.type === 'state' && Object.keys(seen[1]!.state).sort()).toEqual(['bluetooth', 'display', 'media', 'position', 'projection', 'system', 'wifi'])
+  expect(seen[1]!.type === 'state' && Object.keys(seen[1]!.state).sort()).toEqual(['bluetooth', 'display', 'media', 'position', 'projection', 'rearCamera', 'system', 'wifi'])
 
   screen.send(JSON.stringify({ type: 'ping', id: 1 }))
   screen.send(JSON.stringify({ type: 'command', id: 2, name: 'media.play', args: {} }))

@@ -13,6 +13,7 @@ const actions: Shapes<HeadUnitAction, 'do'> = {
   phone: { event: isOneOf('connect', 'disconnect', 'ask'), which: isOptional(isOneOf('iphone', 'android', 'basic')) },
   projection: { open: isBoolean },
   satellites: { visible: isBoolean },
+  camera: { plugged: isBoolean },
   moveTo: { longitude: isFiniteNumber, latitude: isFiniteNumber, road: isOptional(isRoad) },
 }
 const faults = { offline: isBoolean, latencyMs: isPositive, missing: (value: unknown) => Array.isArray(value) && value.every(isKey) }

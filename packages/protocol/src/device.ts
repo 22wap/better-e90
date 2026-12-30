@@ -12,6 +12,7 @@ export type DeviceState = {
   wifi: Wifi | null
   display: Display | null
   system: System | null
+  rearCamera: RearCamera | null
 }
 export type DeviceTopic = keyof DeviceState
 
@@ -73,6 +74,16 @@ export type Wifi = {
 export type Display = { on: boolean; /** 0..100 */ brightness: number }
 
 export type System = { model: string; android: string; /** GB */ storageFree: number; storageTotal: number }
+
+/**
+ * A reversing camera that a page can show, null without one. One wired to the head unit itself is not told here: on such units the picture
+ * goes straight to the display when the reverse gear comes in, over everything, and no app sees it.
+ */
+export type RearCamera =
+  /** A picture that never ends (MJPEG), for an <img>. The address may be relative to the one of the head unit. */
+  | { kind: 'stream'; address: string }
+  /** One the browser opens by itself (USB), by its name. */
+  | { kind: 'input'; name: string }
 
 /** What the screen may ask the head unit. */
 export type DeviceCommands = {

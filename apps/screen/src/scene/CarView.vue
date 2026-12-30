@@ -11,9 +11,8 @@ const canvas = useTemplateRef('canvas')
 const grip = useTemplateRef('grip')
 const state = useSceneState()
 const preferences = usePreferences()
-const { phase, mode, onLayout, carReady } = useStage()
-/** Some app covers the home, or the display is out. */
-const covered = computed(() => phase.value === 'off' || phase.value === 'app')
+const { homeSeen, mode, onLayout, carReady } = useStage()
+const covered = computed(() => !homeSeen.value)
 /** The layout leaves room for the car: it does not while rolling. */
 const placed = ref(false)
 let scene: ReturnType<typeof createCarScene> | undefined

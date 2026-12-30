@@ -51,7 +51,7 @@ export function useMapView(
   const { marks: dangers } = useDangers()
 
   const planning = computed(() => stage.mode.value === 'plan')
-  const active = computed(() => stage.phase.value !== 'off' && stage.app.value === null)
+  const active = stage.homeSeen
   /** At home and parked, the map is scenery: it must not cost a frame. */
   const resting = computed(() => stage.mode.value === 'showroom')
   /** Beside the car, the map is not moved by hand: touching it opens it. */

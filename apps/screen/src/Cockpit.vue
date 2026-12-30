@@ -4,12 +4,14 @@ import { apps, fetchApps } from './apps'
 import PairingRequest from './apps/settings/PairingRequest.vue'
 import AssistantLayer from './assistant/AssistantLayer.vue'
 import { createDangers, dangersKey } from './danger'
+import DangerGlow from './danger/DangerGlow.vue'
 import HomeView from './home/HomeView.vue'
 import SideBar from './home/SideBar.vue'
 import MapView from './map/MapView.vue'
 import MapControls from './map/MapControls.vue'
 import { prepareAddresses } from './navigation/engines'
 import NotificationStack from './notifications/NotificationStack.vue'
+import ParkingLayer from './parking/ParkingLayer.vue'
 import PlanView from './plan/PlanView.vue'
 import MapVeil from './stage/MapVeil.vue'
 import { useStage } from './stage/stage'
@@ -52,10 +54,12 @@ watch(
     <Transition name="app">
       <component :is="app.view" v-if="app" :key="app.name" class="app solid" />
     </Transition>
+    <ParkingLayer class="layer passive" />
     <SideBar class="bar figures" />
     <NotificationStack class="layer passive" />
     <AssistantLayer class="layer passive" />
     <PairingRequest class="layer passive" />
+    <DangerGlow />
   </div>
 </template>
 

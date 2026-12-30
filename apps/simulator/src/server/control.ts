@@ -1,4 +1,5 @@
 import type { AnyValue, CommandResult, DeviceState, FieldMap, SignalKey, SignalValues } from '@e90/protocol'
+import type { Obstacle, Pose } from '../engine/surroundings'
 import type { LinkFaults } from './feed'
 
 /** Private to the simulator: how the control panel drives the fake car. The screen must never use it. */
@@ -29,6 +30,8 @@ export type HeadUnitAction =
   /** From the head unit's own app, not from the screen. */
   | { do: 'projection'; open: boolean }
   | { do: 'satellites'; visible: boolean }
+  /** The reversing camera. */
+  | { do: 'camera'; plugged: boolean }
   /** `road`: driven from there on, starting at that very place. */
   | { do: 'moveTo'; longitude: number; latitude: number; road?: [number, number][] }
 
@@ -48,6 +51,8 @@ export type SimulatorMessage =
       faults: LinkFaults
       scenario: { name: string; elapsed: number; duration: number } | null
       screens: number
+      /** Around the car, seen from above. */
+      surroundings: { pose: Pose; obstacles: readonly Obstacle[] }
       headUnit: DeviceState & { satellites: boolean; followingRoute: boolean }
     }
   | { type: 'command'; from: 'screen' | 'panel'; to: 'car' | 'headUnit'; name: string; args: unknown; result: CommandResult }
