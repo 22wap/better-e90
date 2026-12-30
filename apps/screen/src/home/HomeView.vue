@@ -12,7 +12,7 @@ import RevLine from './RevLine.vue'
 import SpeedFigures from './SpeedFigures.vue'
 import Telltales from './Telltales.vue'
 
-const { phase, mode, movement, moving } = useStage()
+const { homeSeen, mode, movement, moving } = useStage()
 const { status } = useCar()
 const { displayed: speed } = useSpeed()
 const { litres, share, range, reserve } = useFuel()
@@ -22,7 +22,7 @@ const fault = computed(() => {
   if (status.value === 'incompatible') return 'Boîtier incompatible avec cet écran'
   return status.value === 'connecting' ? 'Pas de liaison avec la voiture' : null
 })
-const hidden = computed(() => phase.value === 'off' || phase.value === 'app')
+const hidden = computed(() => !homeSeen.value)
 const standing = computed(() => movement.value === 'parked' && speed.value !== null && speed.value < 1)
 
 /** As long as the glide of `.resizing`. */

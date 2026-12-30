@@ -32,6 +32,8 @@ export function useHandbrake() {
   return { engaged: useSignal('drive.handbrake') }
 }
 
+export const useReverse = () => ({ /** The reverse gear is in. */ engaged: useSignal('drive.reverse') })
+
 export function useSteering() {
   return {
     /** Degrees at the steering wheel, positive to the left. */
