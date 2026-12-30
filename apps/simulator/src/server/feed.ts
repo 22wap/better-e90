@@ -1,5 +1,6 @@
 import { atStep, BEAT_HZ, signalKeys, signals, type SignalKey, type SignalPatch } from '@e90/protocol'
 import type { Engine } from '../engine/engine'
+import { isFitted } from '../engine/systems/parking'
 
 /** What goes wrong between the car and the screen. */
 export type LinkFaults = {
@@ -16,6 +17,7 @@ export const noFaults = (): LinkFaults => ({ offline: false, latencyMs: 0, missi
 export function isAvailable(key: SignalKey, engine: Engine, faults: LinkFaults) {
   if (faults.missing.includes(key)) return false
   if (engine.isForced(key) || key === 'power.awake') return true
+  if (!isFitted(key, engine.surroundings)) return false
   const { via } = signals[key].source
   if (via === 'box') return true
   if (via === 'diagnostic') return engine.get('power.terminal') === 'on' || engine.get('power.terminal') === 'cranking'

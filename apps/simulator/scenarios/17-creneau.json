@@ -1,0 +1,39 @@
+{
+  "label": "Créneau",
+  "description": "On s'arrête à hauteur d'une voiture garée à droite, puis on se gare derrière elle : braquer à droite, contre-braquer, avancer, reculer un peu. Les capteurs suivent chaque voiture, à l'arrière comme à l'avant.",
+  "duration": 76,
+  "steps": [
+    { "at": 0, "inputs": { "body.remote": "unlock" } },
+    { "at": 0, "inputs": { "engine.warm": true, "engine.stopStartButton": false } },
+    { "at": 1, "inputs": { "power.key": "inserted", "body.beltDriver": true } },
+    { "at": 2, "inputs": { "power.key": "on" } },
+    { "at": 4, "inputs": { "power.key": "start" } },
+    { "at": 6, "inputs": { "drive.handbrake": false } },
+    { "at": 7, "inputs": { "drive.targetSpeed": 25, "drive.autopilot": true } },
+    { "at": 15, "inputs": { "lights.indicatorLever": "right" } },
+    { "at": 17, "inputs": { "drive.targetSpeed": 0 } },
+    { "at": 30, "inputs": { "parking.scene": "parallel", "drive.gear": "R" } },
+    { "at": 31, "over": 1.5, "inputs": { "drive.steering": -500 } },
+    { "at": 33, "inputs": { "drive.targetSpeed": 2 } },
+    { "at": 38.4, "inputs": { "drive.targetSpeed": 0 } },
+    { "at": 41, "over": 2, "inputs": { "drive.steering": 500 } },
+    { "at": 44, "inputs": { "drive.targetSpeed": 2 } },
+    { "at": 49.3, "inputs": { "drive.targetSpeed": 0 } },
+    { "at": 52, "inputs": { "drive.gear": "1" } },
+    { "at": 52, "over": 1.5, "inputs": { "drive.steering": -60 } },
+    { "at": 54, "inputs": { "drive.targetSpeed": 2 } },
+    { "at": 56.8, "inputs": { "drive.targetSpeed": 0 } },
+    { "at": 61, "inputs": { "drive.gear": "R" } },
+    { "at": 61, "over": 1, "inputs": { "drive.steering": 0 } },
+    { "at": 63, "inputs": { "drive.targetSpeed": 2 } },
+    { "at": 65, "inputs": { "drive.targetSpeed": 0 } },
+    { "at": 70, "inputs": { "drive.handbrake": true, "drive.autopilot": false, "lights.indicatorLever": "off" } }
+  ],
+  "expects": [
+    { "at": 32, "signals": { "drive.reverse": true, "drive.speed": 0, "parking.rearRight": 255 } },
+    { "at": 48.5, "signals": { "drive.direction": "backward", "parking.frontRight": { "min": 25, "max": 60 }, "parking.frontLeft": 255 } },
+    { "at": 51, "signals": { "drive.speed": 0, "parking.rearLeftMid": { "min": 22, "max": 50 }, "parking.frontRightMid": 255 } },
+    { "at": 60, "signals": { "drive.speed": 0, "drive.reverse": false, "parking.frontRightMid": { "min": 20, "max": 40 }, "parking.rearRightMid": 255 } },
+    { "at": 74, "signals": { "drive.speed": 0, "drive.handbrake": true, "parking.rearRightMid": { "min": 80, "max": 150 }, "parking.frontRight": 255 } }
+  ]
+}

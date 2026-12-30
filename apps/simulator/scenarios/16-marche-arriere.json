@@ -1,0 +1,24 @@
+{
+  "label": "Marche arrière",
+  "description": "Un mur 4 m derrière : on recule doucement, les distances tombent, les bips se resserrent et on freine à une trentaine de centimètres. Puis on repart et tout s'efface.",
+  "duration": 52,
+  "steps": [
+    { "at": 0, "inputs": { "body.remote": "unlock" } },
+    { "at": 0, "inputs": { "engine.warm": true, "engine.stopStartButton": false } },
+    { "at": 1, "inputs": { "power.key": "inserted", "body.beltDriver": true } },
+    { "at": 2, "inputs": { "power.key": "on", "parking.scene": "wall" } },
+    { "at": 4, "inputs": { "power.key": "start" } },
+    { "at": 8, "inputs": { "drive.handbrake": false, "drive.gear": "R", "drive.autopilot": true } },
+    { "at": 10, "inputs": { "drive.targetSpeed": 2 } },
+    { "at": 15.55, "inputs": { "drive.targetSpeed": 0 } },
+    { "at": 26, "inputs": { "drive.gear": "1" } },
+    { "at": 28, "inputs": { "drive.targetSpeed": 30 } }
+  ],
+  "expects": [
+    { "at": 11, "signals": { "drive.reverse": true, "drive.direction": "backward", "parking.rearLeftMid": 255 } },
+    { "at": 15, "signals": { "parking.rearLeftMid": { "min": 110, "max": 150 }, "parking.rearRight": 255 } },
+    { "at": 16, "signals": { "parking.rearLeftMid": { "min": 40, "max": 80 } } },
+    { "at": 20, "signals": { "drive.speed": 0, "parking.rearLeftMid": { "min": 22, "max": 38 }, "parking.rearRight": { "min": 25, "max": 60 }, "parking.frontLeftMid": 255 } },
+    { "at": 35, "signals": { "drive.reverse": false, "drive.speed": { "min": 15 }, "parking.rearLeftMid": 255 } }
+  ]
+}
