@@ -1,6 +1,8 @@
-import { describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test'
 import type { Position } from '@e90/protocol'
+import { effectScope, nextTick, ref, shallowRef } from 'vue'
 import { readCameras } from '../../../scripts/danger-zones/read'
+import { createAlert } from '../src/danger/alert'
 import { readDangers, type Dangers } from '../src/danger/data'
 import type { DangerRow } from '../src/danger/file'
 import { createLine } from '../src/danger/line'
@@ -77,7 +79,7 @@ test('a camera the route meets again is announced when it comes, not once the fi
   const lookout = createLookout()
   const announced: number[] = []
   for (let driven = 0, warned = false; driven < road.length; driven += 20) {
-    const from = met.map(({ danger, start, end }) => ({ danger, start: start - driven, end: end - driven }))
+    const from = met.map(stretch => ({ ...stretch, start: stretch.start - driven, end: stretch.end - driven }))
     const notice = lookout.update(from, 20, driven / 20)
     if (notice && !warned) announced.push(notice.before)
     warned = notice !== null
@@ -92,7 +94,8 @@ describe('without a route', () => {
     expect(3000 - fast!.began).toBeWithin(20 * 25, 30 * 25)
     expect(fast!.ended! - 3000).toBeWithin(0, 60)
     expect(others).toBeEmpty()
-    expect(3000 - drive(await dangers(north), [0, 0], [0, 6000], 10)[0]!.began).toBeWithin(20 * 10, 30 * 10)
+    // In town, 25 s would be too late.
+    expect(3000 - drive(await dangers(north), [0, 0], [0, 6000], 10)[0]!.began).toBeWithin(490, 511)
   })
 
   test('a zone is announced before it begins and left when it ends', async () => {
@@ -115,6 +118,14 @@ describe('without a route', () => {
     expect(drive(known, [0, 3050], [0, 6000], 25)).toBeEmpty()
   })
 
+  test('warned from afar only when the road is known to lead there', async () => {
+    const unknown = await dangers({ at: [0, 3000] })
+    expect(3000 - drive(unknown, [0, 0], [0, 6000], 5)[0]!.began).toBeWithin(140, 151)
+    expect(3000 - drive(unknown, [0, 0], [0, 6000], 10)[0]!.began).toBeWithin(240, 251)
+    const [met] = alongRoute(unknown, route([0, 0], [0, 6000]), 'exact')
+    expect(createLookout().update([{ ...met!, start: 490, end: 490 }], 5, 0)).not.toBeNull()
+  })
+
   test('one position beside the road does not make the warning blink', async () => {
     const lookout = createLookout()
     const known = await dangers(north)
@@ -125,6 +136,68 @@ describe('without a route', () => {
     expect(lookout.update(at(0, 2700), 20, 0)).not.toBeNull()
     expect(lookout.update(at(60, 2720), 20, 1)).not.toBeNull()
     expect(lookout.update(at(60, 2800), 20, 5)).toBeNull()
+  })
+})
+
+describe('the glow', () => {
+  beforeEach(() => void jest.useFakeTimers())
+  afterEach(() => void jest.useRealTimers())
+
+  async function approach() {
+    const [danger] = (await dangers(north)).all
+    const notice = shallowRef<Notice | null>(null)
+    const speed = ref<number | null>(70)
+    const scope = effectScope()
+    const alert = scope.run(() => createAlert(notice, speed))!
+    return {
+      alert,
+      async at(before: number, kmh = 70) {
+        notice.value = { danger: danger!, before, left: before + 1500, warnedFrom: 500 }
+        speed.value = kmh
+        await nextTick()
+      },
+      async passed() {
+        notice.value = null
+        await nextTick()
+      },
+      async wait(ms: number) {
+        jest.advanceTimersByTime(ms)
+        await nextTick()
+      },
+      stop: () => scope.stop(),
+    }
+  }
+
+  test('lasts for the approach, rests inside the zone, and comes back above the limit', async () => {
+    const { alert, at, passed, wait, stop } = await approach()
+    expect(alert.pressing.value).toBeFalse()
+    await at(500)
+    await wait(60_000)
+    expect(alert.pressing.value).toBeTrue()
+    await at(0)
+    expect(alert.pressing.value).toBeTrue()
+    await wait(5000)
+    expect(alert.pressing.value).toBeFalse()
+
+    await at(0, 90)
+    await wait(60_000)
+    expect([alert.pressing.value, alert.over.value]).toEqual([true, true])
+    await at(0, 75)
+    await wait(5000)
+    expect([alert.pressing.value, alert.over.value]).toEqual([false, false])
+
+    await passed()
+    await wait(60_000)
+    expect(alert.pressing.value).toBeFalse()
+    stop()
+  })
+
+  test('goes out with the danger, even above its limit', async () => {
+    const { alert, at, passed, stop } = await approach()
+    await at(0, 90)
+    await passed()
+    expect([alert.pressing.value, alert.over.value]).toEqual([false, false])
+    stop()
   })
 })
 

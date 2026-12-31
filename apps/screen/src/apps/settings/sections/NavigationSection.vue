@@ -63,6 +63,13 @@ function accept() {
       </SettingGroup>
       <SettingGroup v-else title="Alertes sur la route">
         <ChoiceList label="Alertes sur la route" :options="zones" :chosen="preferences.dangerZones" @choose="choose" />
+        <ToggleRow
+          v-if="preferences.dangerZones !== 'off'"
+          label="Lueur au bord de l’écran"
+          detail="Un battement rouge à l’approche du danger"
+          :on="preferences.dangerGlow"
+          :set="on => void (preferences.dangerGlow = on)"
+        />
       </SettingGroup>
       <DangerDataSetting v-if="!asking && preferences.dangerZones !== 'off'" />
     </template>

@@ -1,15 +1,9 @@
 <script setup lang="ts">
 import { Camera, Diamond, EllipsisVertical, TrafficCone, X } from 'lucide-vue-next'
-import { computed, ref, watch, type Component } from 'vue'
-import { useSpeed } from '../car'
+import { computed, type Component } from 'vue'
 import { distanceBefore, roundDistance } from '../navigation/format'
 import { usePreferences } from '../preferences/preferences'
 import { useDangers, type DangerKind } from '.'
-
-/** km/h above the limit before saying so: a foot is never perfectly still. */
-const TOLERANCE = 2
-/** Milliseconds inside a zone, below its limit, after which the sign alone remains: a zone may last for minutes. */
-const CALM_AFTER_MS = 4000
 
 const kinds: Record<DangerKind, { name: string; icon: Component }> = {
   fixed: { name: 'Radar fixe', icon: Camera },
@@ -20,13 +14,12 @@ const kinds: Record<DangerKind, { name: string; icon: Component }> = {
   mobile: { name: 'Radar de chantier', icon: TrafficCone },
 }
 
-const { notice } = useDangers()
-const { displayed: speed } = useSpeed()
+const { notice, alert } = useDangers()
+const { inside, over, calm } = alert
 const preferences = usePreferences()
 
 const exact = computed(() => preferences.dangerZones === 'exact')
 const kind = computed(() => notice.value && kinds[notice.value.danger.kind])
-const inside = computed(() => notice.value!.before === 0)
 const distance = computed(() => {
   const { before, left } = notice.value!
   return inside.value && !exact.value ? roundDistance(left) : distanceBefore(before)
@@ -36,25 +29,6 @@ const share = computed(() => {
   const { before, left, warnedFrom, danger } = notice.value!
   return inside.value ? left / (danger.before + danger.after) : before / warnedFrom
 })
-
-const over = ref(false)
-watch([speed, notice], () => {
-  const limit = notice.value?.danger.limit
-  if (speed.value === null || !limit) over.value = false
-  else over.value = speed.value > limit + (over.value ? 0 : TOLERANCE)
-})
-
-const calm = ref(false)
-watch(
-  () => notice.value !== null && inside.value && !over.value,
-  (told, _, onCleanup) => {
-    calm.value = false
-    if (!told) return
-    const timer = setTimeout(() => (calm.value = true), CALM_AFTER_MS)
-    onCleanup(() => clearTimeout(timer))
-  },
-  { immediate: true },
-)
 </script>
 
 <template>

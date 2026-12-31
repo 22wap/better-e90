@@ -8,7 +8,13 @@ import type { Hit, Line } from './line'
 export type Shown = 'zones' | 'exact'
 
 /** Where a danger begins and ends, in metres: from the start of the route, or from the car. The same place twice for an exact one. */
-export type Stretch = { danger: Danger; start: number; end: number }
+export type Stretch = {
+  danger: Danger
+  start: number
+  end: number
+  /** Metres before it from which to warn, however slow the car. */
+  warnAtLeast: number
+}
 
 export type Notice = {
   danger: Danger
@@ -30,6 +36,10 @@ const OTHER_WAY = 50
 /** Metres driven after which the same place is met again rather than still. */
 const AGAIN = 400
 
+/** Where the road is sure to lead to the danger, and where it is only straight ahead: from afar it would often be on another street. */
+const WARN_AT_LEAST = 500
+const WARN_AT_LEAST_UNSURE = 150
+
 /** null: this road does not lead there. */
 function direction(danger: Danger, heading: number): 1 | -1 | null {
   if (!danger.road) return 1
@@ -39,10 +49,10 @@ function direction(danger: Danger, heading: number): 1 | -1 | null {
 }
 
 /** Told from a camera, the way one drives. */
-function stretch(danger: Danger, at: number, way: 1 | -1, shown: Shown): Stretch {
-  if (shown === 'exact') return { danger, start: at, end: at }
+function stretch(danger: Danger, at: number, way: 1 | -1, shown: Shown, warnAtLeast = WARN_AT_LEAST): Stretch {
+  if (shown === 'exact') return { danger, start: at, end: at, warnAtLeast }
   const [before, after] = way === 1 ? [danger.before, danger.after] : [danger.after, danger.before]
-  return { danger, start: at - before, end: at + after }
+  return { danger, start: at - before, end: at + after, warnAtLeast }
 }
 
 /** All that a route meets, in order. */
@@ -109,14 +119,15 @@ export function aheadOf(dangers: Dangers, { longitude, latitude, heading, accura
     const east = (danger.point[0] - longitude) * Math.cos((latitude * Math.PI) / 180)
     const turn = Math.atan2(east, danger.point[1] - latitude) - (heading * Math.PI) / 180
     const forward = distance * Math.cos(turn)
-    if (Math.abs(distance * Math.sin(turn)) <= ASIDE + ASIDE_PER_METRE * Math.abs(forward)) found.push(stretch(danger, forward, 1, shown))
+    if (Math.abs(distance * Math.sin(turn)) <= ASIDE + ASIDE_PER_METRE * Math.abs(forward)) {
+      found.push(stretch(danger, forward, 1, shown, WARN_AT_LEAST_UNSURE))
+    }
   }
   return found
 }
 
-/** Warned that long before, whatever the speed, and never later than that far. */
+/** Warned that long before, whatever the speed, and never later than `warnAtLeast`. */
 const WARN_S = 25
-const WARN_AT_LEAST = 150
 /** Metres driven past an exact place before letting it go. */
 const PASSED = 15
 /** A position that jumps aside must not make the warning blink. */
@@ -130,7 +141,6 @@ export function createLookout() {
   return {
     /** `stretches`: metres from the car. `speed`: m/s. `now`: seconds. */
     update(stretches: Stretch[], speed: number, now: number): Notice | null {
-      const reach = Math.max(WARN_AT_LEAST, speed * WARN_S)
       const known = current?.danger
       const left = ({ start, end }: Stretch) => (start === end ? end + PASSED : end)
       let next: Stretch | null = null
@@ -140,7 +150,7 @@ export function createLookout() {
         // Farther than it was, it is not the one being passed: the road comes back there.
         const same = candidate.danger === known && candidate.start < current!.before + AGAIN
         seen ||= same
-        if (left(candidate) <= 0 || (!same && candidate.start > reach)) continue
+        if (left(candidate) <= 0 || (!same && candidate.start > Math.max(candidate.warnAtLeast, speed * WARN_S))) continue
         const sooner = next && Math.max(0, candidate.start) - Math.max(0, next.start)
         if (sooner !== null && (sooner > 0 || (sooner === 0 && !same))) continue
         next = candidate

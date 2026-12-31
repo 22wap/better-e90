@@ -1,9 +1,11 @@
 import type { Position } from '@e90/protocol'
 import { computed, inject, shallowRef, watch, type InjectionKey, type Ref } from 'vue'
+import { useSpeed } from '../car'
 import { usePosition } from '../device'
 import { useNavigation, type Point } from '../navigation'
 import { usePreferences } from '../preferences/preferences'
 import type { Stage } from '../stage/stage'
+import { createAlert, type Alert } from './alert'
 import type { Danger, Dangers } from './data'
 import type { DangerSource } from './file'
 import { createLine } from './line'
@@ -20,6 +22,8 @@ export type DangerMarks = { zones: Point[][]; cameras: Danger[]; /** Only what t
 export type DangerWatch = {
   /** The one that deserves a warning now. Never but when rolling. */
   notice: Readonly<Ref<Notice | null>>
+  /** How much attention it deserves. */
+  alert: Alert
   marks: Readonly<Ref<DangerMarks>>
   /** To be named wherever the dangers are shown, null while none are. */
   source: Readonly<Ref<DangerSource | null>>
@@ -61,12 +65,13 @@ export function createDangers({ mode }: Stage): DangerWatch {
   })
 
   const notice = shallowRef<Notice | null>(null)
+  const alert = createAlert(notice, useSpeed().displayed)
 
   function stretches(here: Position): Stretch[] {
     if (!dangers.value) return []
     if (status.value !== 'guiding' || doubt.value || !onRoute.value || !progress.value) return aheadOf(dangers.value, here, shown.value!)
     const driven = line.value!.length - progress.value.distance
-    return onRoute.value.map(({ danger, start, end }) => ({ danger, start: start - driven, end: end - driven }))
+    return onRoute.value.map(stretch => ({ ...stretch, start: stretch.start - driven, end: stretch.end - driven }))
   }
 
   /** Every change goes through here. A sound would start here, when the danger is not the one before. */
@@ -120,7 +125,7 @@ export function createDangers({ mode }: Stage): DangerWatch {
       })
     : null
 
-  return { notice, marks, source: computed(() => dangers.value?.source ?? null), onBoard, update }
+  return { notice, alert, marks, source: computed(() => dangers.value?.source ?? null), onBoard, update }
 }
 
 export function useDangers() {
