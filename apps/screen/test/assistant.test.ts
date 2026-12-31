@@ -128,7 +128,7 @@ afterEach(() => scope.stop())
 const settled = () => Bun.sleep(5)
 
 /** `found`: gives the places looked for, when the test wants. */
-function mount(shown: Phase = 'home') {
+function mount(shown: Phase = 'home', stage: Partial<Stage> = {}) {
   const started: string[] = []
   const searches: { text: string; found(places: Place[]): void }[] = []
   let closed = 0
@@ -143,7 +143,7 @@ function mount(shown: Phase = 'home') {
     destination: ref(null),
     progress: ref(null),
   } as unknown as Navigation)
-  host.provide(stageKey, { phase: ref(shown), movement: ref('parked'), goHome() {} } as unknown as Stage)
+  host.provide(stageKey, { phase: ref(shown), movement: ref('parked'), goHome() {}, ...stage } as unknown as Stage)
   device.status('online')
   scope = effectScope()
   host.provide(readingsKey, host.runWithContext(() => scope.run(() => createReadings(() => []))!))
@@ -170,6 +170,23 @@ test('the last destination said is the one that counts, whichever is found first
   searches[0]!.found([{ ...melun, name: 'Meaux' }])
   await settled()
   expect(started).toEqual(['Melun'])
+})
+
+test('the parking view opens when asked for, stays when asked again, and is refused when the stage does', async () => {
+  usePreferences().assistantEngine = 'onboard'
+  usePreferences().assistantVoice = false
+  const parking = ref<Stage['parking']['value']>(null)
+  let slow = false
+  const { exchange } = mount('home', { parking, toggleParking: () => void (parking.value = slow && !parking.value ? 'full' : null) })
+  exchange.submit('Montre la caméra de recul')
+  await settled()
+  expect(exchange.said.value).toBe('Seulement à moins de 10 km/h')
+  slow = true
+  for (let i = 0; i < 2; i++) {
+    exchange.submit('Montre la caméra de recul')
+    await settled()
+    expect(parking.value).toBe('full')
+  }
 })
 
 test('a black screen does not listen', async () => {

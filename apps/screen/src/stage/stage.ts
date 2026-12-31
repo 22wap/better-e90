@@ -216,6 +216,11 @@ export function createStage(): Stage {
     lookAround()
   }
 
+  /** The whole view makes room for what is asked for; the card stands beside it. */
+  function leaveParking() {
+    if (parking.value === 'full') closeParking()
+  }
+
   function toggleParking() {
     if (parking.value === 'full') return closeParking()
     if (!lit.value || (speed.value ?? 0) > PARKING_SPEED) return
@@ -287,17 +292,17 @@ export function createStage(): Stage {
     },
     open(name, view) {
       if (boot.value || !lit.value) return
-      closeParking()
+      leaveParking()
       goHome()
       app.value = name
       if (view !== undefined) views[name] = view
     },
     goHome() {
-      closeParking()
+      leaveParking()
       goHome()
     },
     openPlan() {
-      closeParking()
+      leaveParking()
       openPlan()
     },
     toggleParking,

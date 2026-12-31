@@ -15,6 +15,7 @@ const TRACK = '(?:musique|chanson|morceau|titre|piste|son)'
 const STREET = '(?:rue|avenue|boulevard|place|chemin|allee|quai|impasse|route|square|cours)'
 const LANDMARK = '(?:gare|aeroport|chateau|hopital|mairie|musee|parc|stade|centre commercial|station service|parking|porte)'
 const TO = '(?:a|au|aux|vers|pour|chez|dans|en|jusqu (?:a|au|aux|en|chez))'
+const PARKING_VIEW = '(?:camera|(?:vue|aide) (?:de |du |au )?(?:stationnement|parking|recul)|(?:radars?|capteurs) de (?:recul|stationnement)|stationnement$)'
 const LEAVE = '(?:ova|emmen|ramen|amen|conduis|condui|guid|rentr|retourn|all|vais|va|direction|itineraire|rend)[a-z]*'
 const POLITE = /\b(?:s il (?:te|vous) plait|euh|heu|hein|ok|dis|alors|maintenant)\b/g
 
@@ -102,6 +103,12 @@ function readOne(said: string, { screens, choosing }: Situation): Understood | n
   if (has('(?:arret|stop|annul|coup|quitt|supprim|termin)[a-z]* (?:.* )?(?:guidage|navigation|itineraire|trajet|gps|guider)\\b')) return closed(order('stop_guidance'))
   if (has('nord\\b.*\\bhaut\\b')) return closed(order('orient_map', { up: 'north' }))
   if (has('carte\\b.*\\bsens\\b|sens de la (?:route|marche)\\b')) return closed(order('orient_map', { up: 'heading' }))
+
+  if (
+    !has('reglages?\\b|page\\b|ferm|etein|coup|arret|enlev|quitt|cach') &&
+    (is(`(?:l[ae] )?${PARKING_VIEW}(?: de recule?| arriere)?`) || has(`(?:ouvr|affich|montr|mets?|mais|lanc|activ|allum|voir|vois)[a-z]* (?:.* )?${PARKING_VIEW}(?: |$)`))
+  )
+    return closed(order('show_parking'))
 
   if (has('(?:ouvr|affich|montr)[a-z]*|page|retourn[a-z]* a l accueil|reviens a l accueil|accueil$')) {
     const screen = namedScreen(said, screens)

@@ -49,7 +49,10 @@ export function judgeSignals(received: number, known: number, missing: readonly 
   const text = `${received} sur ${known}`
   const faults = missing.find(({ silence }) => silence === 'fault')?.count ?? 0
   if (faults) return warning(`${text}, ${faults} ${faults > 1 ? 'manquants' : 'manquant'}`)
-  return ok(received < known ? `${text}, les autres sont au repos` : text)
+  if (received === known) return ok(text)
+  // Never both: what is not fitted is only known with the ignition on, when nothing rests.
+  const resting = missing.some(({ silence }) => silence !== 'notFitted')
+  return ok(`${text}, les autres ${resting ? 'sont au repos' : 'ne sont pas installés'}`)
 }
 
 /** One line after the other. A failure leaves the rest untested: nothing they would say could be trusted. */

@@ -1,29 +1,35 @@
 import { signalKeys, signals, type SignalKey, type SignalValue } from '@e90/protocol'
 import { computed } from 'vue'
 import { useCar } from '../car'
+import { frontSensors, rearSensors } from './parking'
 
-export type SignalFamily = 'power' | 'drive' | 'engine' | 'body' | 'lights' | 'climate' | 'environment' | 'trip' | 'alerts' | 'controls'
+export type SignalFamily = 'power' | 'drive' | 'engine' | 'body' | 'lights' | 'climate' | 'environment' | 'trip' | 'alerts' | 'controls' | 'parking'
 
-/** Why a signal is not coming. `fault`: in this state, the car should be giving it. */
-export type Silence = 'fault' | 'ignitionOff' | 'asleep'
+/** Why a signal is not coming. `fault`: in this state, the car should be giving it. `notFitted`: this car was built without. */
+export type Silence = 'fault' | 'notFitted' | 'ignitionOff' | 'asleep'
 
 export type MissingSignals = { silence: Silence; count: number; families: { family: SignalFamily; labels: string[] }[] }
 
 type CarState = { awake: boolean | null; terminal: SignalValue<'power.terminal'> | null }
 
-function silenceOf(key: SignalKey, { awake, terminal }: CarState): Silence {
+/** Parking sensors are fitted by the whole bumper: one that is silent among others that speak is broken. */
+const bumpers = [rearSensors, frontSensors].map(sensors => sensors.map((name): SignalKey => `parking.${name}`))
+
+function silenceOf(key: SignalKey, missing: readonly SignalKey[], { awake, terminal }: CarState): Silence {
   const { via } = signals[key].source
   if (via === 'box' || key === 'power.awake') return 'fault'
   if (awake === false) return 'asleep'
-  // Control units only answer with the ignition on.
+  // Control units only answer with the ignition on, and the parking sensors only watch then.
   const ignition = terminal === null || terminal === 'on' || terminal === 'cranking'
-  return via === 'diagnostic' && !ignition ? 'ignitionOff' : 'fault'
+  const bumper = bumpers.find(keys => keys.includes(key))
+  if (!ignition && (via === 'diagnostic' || bumper)) return 'ignitionOff'
+  return bumper?.every(other => missing.includes(other)) ? 'notFitted' : 'fault'
 }
 
 /** Faults first, then what is silent for a good reason. */
 export function sortMissing(missing: readonly SignalKey[], state: CarState): MissingSignals[] {
-  return (['fault', 'ignitionOff', 'asleep'] as const).flatMap(silence => {
-    const keys = missing.filter(key => silenceOf(key, state) === silence)
+  return (['fault', 'notFitted', 'ignitionOff', 'asleep'] as const).flatMap(silence => {
+    const keys = missing.filter(key => silenceOf(key, missing, state) === silence)
     if (!keys.length) return []
     const families = new Map<SignalFamily, string[]>()
     for (const key of keys) {

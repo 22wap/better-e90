@@ -11,7 +11,7 @@ import { formatNumber } from '../ui/format'
 import SeverityMark from '../ui/SeverityMark.vue'
 import { useButtons } from '../actions/use-buttons'
 
-const { app, open, goHome } = useStage()
+const { app, parking, open, goHome } = useStage()
 const { time } = useClock()
 const { displayed: speed } = useSpeed()
 const shownSpeed = computed(() => formatNumber(speed.value))
@@ -35,7 +35,7 @@ function openAlerts() {
   <nav class="bar" aria-label="Applications">
     <p class="clock">{{ time }}</p>
     <Transition name="fade">
-      <p v-if="app" class="speed">{{ shownSpeed }}<span class="unit">km/h</span></p>
+      <p v-if="app && parking !== 'full'" class="speed">{{ shownSpeed }}<span class="unit">km/h</span></p>
     </Transition>
 
     <div class="places">

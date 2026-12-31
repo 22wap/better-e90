@@ -128,6 +128,16 @@ export function useTools({ music, spoken }: { music: Music; /** This exchange is
         return { done: screen.split(' : ').at(-1)! }
       },
     },
+    show_parking: {
+      description:
+        'Shows what is around the car: the reversing camera and the parking sensors. Only at low speed. The page "Stationnement" of the settings only holds its settings.',
+      parameters: object({}),
+      run() {
+        if (stage.parking.value !== 'full') stage.toggleParking()
+        // The stage alone knows how fast is too fast.
+        return stage.parking.value === 'full' ? { done: 'Vue de stationnement' } : { tell: 'Seulement à moins de 10 km/h' }
+      },
+    },
     orient_map: {
       description: 'Turns the map with north up, or with the road ahead up.',
       parameters: object({ up: oneOf(['north', 'heading']) }),

@@ -12,6 +12,7 @@ import BoxSection from './sections/BoxSection.vue'
 import ButtonsSection from './sections/ButtonsSection.vue'
 import CarSection from './sections/CarSection.vue'
 import NavigationSection from './sections/NavigationSection.vue'
+import ParkingSection from './sections/ParkingSection.vue'
 import PhoneSection from './sections/PhoneSection.vue'
 import ScreenSection from './sections/ScreenSection.vue'
 import SoundSection from './sections/SoundSection.vue'
@@ -33,6 +34,7 @@ const views: Record<SettingsPage, Component> = {
   wifi: WifiSection,
   navigation: NavigationSection,
   trips: TripsSection,
+  parking: ParkingSection,
   sound: SoundSection,
   buttons: ButtonsSection,
   screen: ScreenSection,
@@ -45,6 +47,7 @@ const summaries = computed<Record<SettingsPage, string>>(() => ({
   wifi: !wifi.value ? 'Indisponible' : !wifi.value.enabled ? 'Coupé' : (network.value?.name ?? 'Aucun réseau'),
   navigation: preferences.mapOrientation === 'north' ? 'Nord en haut' : 'Sens de la marche',
   trips: proposals[preferences.tripProposal],
+  parking: preferences.parkingBeeps ? 'Avec bips' : 'Sans bips',
   sound: preferences.assistantVoice ? 'Réponses à voix haute' : 'Réponses écrites',
   buttons: 'Volant et console',
   screen: brightness.value === null ? 'Animation, veille' : `Luminosité ${Math.round(brightness.value)} %`,

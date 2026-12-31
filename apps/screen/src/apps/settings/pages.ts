@@ -1,4 +1,4 @@
-import { AudioLines, Bluetooth, Car, Cpu, Info, LayoutGrid, Monitor, Navigation, Route, Wifi } from 'lucide-vue-next'
+import { AudioLines, Bluetooth, Car, Cpu, Info, LayoutGrid, Monitor, Navigation, Route, SquareParking, Wifi } from 'lucide-vue-next'
 
 /** The pages of the settings, in the order they are listed. */
 export const settingsPages = [
@@ -6,6 +6,7 @@ export const settingsPages = [
   { view: 'wifi', label: 'Wi-Fi', icon: Wifi },
   { view: 'navigation', label: 'Navigation', icon: Navigation },
   { view: 'trips', label: 'Trajets', icon: Route },
+  { view: 'parking', label: 'Stationnement', icon: SquareParking },
   { view: 'sound', label: 'Musique et voix', icon: AudioLines },
   { view: 'buttons', label: 'Boutons', icon: LayoutGrid },
   { view: 'screen', label: 'Écran', icon: Monitor },

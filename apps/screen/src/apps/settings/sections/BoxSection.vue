@@ -26,6 +26,7 @@ const icons = {
 
 const silences: Record<Silence, string> = {
   fault: 'Devraient arriver',
+  notFitted: 'Pas installés',
   ignitionOff: 'Au repos, contact coupé',
   asleep: 'Au repos, voiture endormie',
 }
@@ -40,6 +41,7 @@ const families: Record<SignalFamily, string> = {
   trip: 'Trajet',
   alerts: 'Alertes',
   controls: 'Boutons',
+  parking: 'Stationnement',
 }
 const summary = computed(() => (status.value === 'online' ? `${received.value} reçus sur ${known}` : ''))
 </script>

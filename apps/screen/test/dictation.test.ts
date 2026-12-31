@@ -4,7 +4,7 @@ import { understand } from '../src/assistant/onboard/grammar'
 import { readNumber } from '../src/assistant/onboard/numbers'
 import { SAMPLE_RATE, type Hearing, type Recognizer, type Word } from '../src/assistant/onboard/tinyasr'
 
-const screens = ['Accueil', 'Musique', 'Musique : Playlists', 'Données', 'Données : Pilotage', 'Réglages', 'Réglages : Musique et voix']
+const screens = ['Accueil', 'Musique', 'Musique : Playlists', 'Données', 'Données : Pilotage', 'Réglages', 'Réglages : Musique et voix', 'Réglages : Stationnement']
 const read = (text: string, choosing = false) =>
   understand(text, { screens, choosing })
     ?.orders.map(({ name, args }) => [name, ...Object.values(args).flat()].join(' '))
@@ -36,6 +36,12 @@ test('understands what a driver says, as the engine writes it', () => {
     ['On arrive à quelle heure?', 'read_car trip'],
     ['Montre-moi la page musique.', 'open_screen Musique'],
     ['Ouvre les playlists.', 'open_screen Musique : Playlists'],
+    ['Montre la caméra de recul.', 'show_parking'],
+    ['Ouvre la caméra.', 'show_parking'],
+    ['Vue de stationnement.', 'show_parking'],
+    ['Ouvre la page stationnement.', 'open_screen Réglages : Stationnement'],
+    ['Emmène-moi au parking de la gare.', 'go_to parking de la gare'],
+    ['Ferme la caméra.', null],
     ['Mets la carte avec le nord en haut.', 'orient_map north'],
     ['Est un écran.', 'screen_off'],
     ['Va à Brie et Angonnes.', 'go_to brie et angonnes'],
