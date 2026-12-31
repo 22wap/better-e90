@@ -86,6 +86,13 @@ const labels: Readonly<Record<string, string>> = {
   dpfSensor: 'capteur du filtre à particules',
   boostPressure: 'pression turbo',
   alternator: 'alternateur',
+  clear: 'rien',
+  wall: 'mur derrière',
+  garage: 'garage',
+  parallel: 'place en créneau',
+  post: 'poteau derrière',
+  queue: 'voiture devant',
+  rear: 'arrière',
 }
 
 export const optionLabel = (option: string) => labels[option] ?? option

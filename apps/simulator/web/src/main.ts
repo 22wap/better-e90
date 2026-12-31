@@ -7,6 +7,7 @@ import { formatNumber } from './format'
 import { headUnit } from './head-unit'
 import { keyboardDriving } from './keyboard'
 import { linkFaults } from './link'
+import { parkingCorner } from './parking'
 import { places } from './places'
 import { projection } from './projection'
 import { quickActions } from './quick-actions'
@@ -27,6 +28,7 @@ const send: Send = message => sendNow(message)
 stage(screenAddress)
 const quick = quickActions(send)
 places(quick)
+const corner = parkingCorner(send)
 const buttons = carButtons(send)
 const lamps = telltales(send)
 const unit = headUnit(send)
@@ -68,8 +70,9 @@ const sendNow = connect(
       scenarioList.describe(scenarios)
       keyboard.describe(new Set(systems.flatMap(({ name, inputs }) => Object.keys(inputs).map(key => `${name}.${key}`))))
     },
-    state({ time, pace, signals, inputs: values, forced, faults, scenario, screens: count, headUnit: unitState }) {
-      quick.update({ time, signals, inputs: values, pace, scenario: scenario?.name ?? null })
+    state({ time, pace, signals, inputs: values, forced, faults, scenario, screens: count, surroundings, headUnit: unitState }) {
+      quick.update({ time, signals, inputs: values, pace, scenario: scenario?.name ?? null, surroundings })
+      corner.update({ signals, inputs: values, surroundings, headUnit: unitState })
       inputs.update(values)
       link.update(faults)
       table.update(signals, forced, faults.missing)

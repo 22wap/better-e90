@@ -15,9 +15,9 @@ const PANEL_HZ = 10
 const MAX_CATCH_UP = 0.25
 const MAX_PACE = 60
 
-/** A page from elsewhere must not drive the car behind the driver's back. Programs give no origin. */
+/** A page from elsewhere must not drive the car behind the driver's back, nor look through its camera. Programs give no origin, and an <img> only its page. */
 function isOurs(request: Request) {
-  const origin = request.headers.get('origin')
+  const origin = request.headers.get('origin') ?? request.headers.get('referer')
   if (origin === null) return true
   if (!URL.canParse(origin)) return false
   const { hostname } = new URL(origin)
@@ -129,6 +129,11 @@ export function startServer(port: number, scenarios: Record<string, Scenario>, h
     fetch(request, server) {
       if (!isOurs(request)) return new Response(null, { status: 403 })
       const path = new URL(request.url).pathname
+      if (path === '/camera') {
+        // A frozen camera keeps silent for as long as it wants.
+        server.timeout(request, 0)
+        return headUnit.camera.watch()
+      }
       const door = doors.get(path)
       if (!door) return new Response('not found', { status: 404 })
       if (door === carEndpoint && faults.offline) return new Response('box offline', { status: 503 })
@@ -161,6 +166,7 @@ export function startServer(port: number, scenarios: Record<string, Scenario>, h
     }
     carEndpoint.publish(now)
     deviceEndpoint.publish(now)
+    headUnit.camera.publish(now, engine)
     if (panels.size && now >= nextPanelAt) {
       nextPanelAt = now + 1 / PANEL_HZ
       toPanels({
@@ -174,7 +180,7 @@ export function startServer(port: number, scenarios: Record<string, Scenario>, h
         scenario: player.current,
         screens: carEndpoint.size,
         surroundings: { pose: engine.surroundings.pose, obstacles: engine.surroundings.obstacles },
-        headUnit: { ...headUnit.state, satellites: headUnit.satellites, followingRoute: headUnit.followingRoute },
+        headUnit: { ...headUnit.state, satellites: headUnit.satellites, followingRoute: headUnit.followingRoute, cameraFrozen: headUnit.camera.frozen },
       })
     }
   }, STEP_SECONDS * 1000)
@@ -183,6 +189,7 @@ export function startServer(port: number, scenarios: Record<string, Scenario>, h
     port: server.port!,
     stop() {
       clearInterval(timer)
+      headUnit.camera.plug(false)
       return server.stop(true)
     },
   }

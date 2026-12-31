@@ -1,10 +1,14 @@
 import type { AnyValue, SignalValues } from '@e90/protocol'
+import { CAR } from '../../src/engine/surroundings'
+import type { SimulatorMessage } from '../../src/server/control'
 import type { Send } from './connection'
 import { byId, press, setText } from './dom'
 import { formatNumber } from './format'
 import type { Spot } from './places'
+import roads from './roads.json'
 
-type Car = { time: number; signals: SignalValues; inputs: Record<string, AnyValue>; pace: number; scenario: string | null }
+type Surroundings = Extract<SimulatorMessage, { type: 'state' }>['surroundings']
+type Car = { time: number; signals: SignalValues; inputs: Record<string, AnyValue>; pace: number; scenario: string | null; surroundings: Surroundings }
 type Step = (car: Car) => boolean
 type Action = (element: HTMLElement) => Promise<void> | void
 
@@ -20,13 +24,33 @@ const JAM = [
   { speed: 0, seconds: 10 },
 ]
 
+/** km/h asked for: slipping the clutch, the driver goes one above. */
+const MANOEUVRE_SPEED = 3
+/** Metres left behind the car, then in front of it, one small step after the other. */
+const WALL_GAP = 0.3
+const QUEUE_GAPS = [1.7, 0.9, 0.45]
+const PARALLEL_PARKING = '17-creneau'
+
 const isOn = ({ signals }: Car) =>
   signals['power.terminal'] === 'on' && (signals['engine.state'] === 'running' || signals['engine.stopStartActive'])
 const isStanding = ({ signals }: Car) => signals['drive.speed'] === 0
 const isUnlocked = ({ signals }: Car) => signals['body.lock'] === 'unlocked'
 const isRaining = ({ inputs }: Car) => (inputs['environment.rain'] as number) > 0
 const isNight = ({ signals }: Car) => signals['environment.night']
+const isInReverse = ({ signals }: Car) => signals['drive.reverse']
 const aim = ({ inputs }: Car) => (inputs['drive.autopilot'] ? (inputs['drive.targetSpeed'] as number) : 0)
+
+/** Metres before the bumper, for a car that has not turned since the scene was laid. */
+const roomBehind = ({ surroundings: { pose, obstacles } }: Car) =>
+  pose.y - CAR.rearOverhang - Math.max(...obstacles.flatMap(({ corners }) => corners.map(([, y]) => y)))
+const roomAhead = ({ surroundings: { pose, obstacles } }: Car) =>
+  Math.min(...obstacles.flatMap(({ corners }) => corners.map(([, y]) => y))) - pose.y - (CAR.length - CAR.rearOverhang)
+
+/** Metres the virtual driver needs, from the moment he is told to stop. */
+function stoppingDistance({ signals }: Car) {
+  const speed = signals['drive.speed'] / 3.6
+  return speed * 0.3 + speed ** 2 / 1.7
+}
 
 function describe(car: Car) {
   const { signals } = car
@@ -34,9 +58,9 @@ function describe(car: Car) {
   if (speed > 0) {
     const target = aim(car)
     const goal = isOn(car) && target > 0 && Math.abs(target - speed) > 2 ? `, vers ${target} km/h` : ''
-    return `la voiture roule à ${formatNumber(speed, 1)} km/h${goal}`
+    return `la voiture ${signals['drive.reverse'] ? 'recule' : 'roule'} à ${formatNumber(speed, 1)} km/h${goal}`
   }
-  if (signals['engine.state'] === 'running') return 'à l’arrêt, moteur en marche'
+  if (signals['engine.state'] === 'running') return `à l’arrêt, moteur en marche${signals['drive.reverse'] ? ', marche arrière' : ''}`
   if (signals['engine.stopStartActive']) return 'à l’arrêt, moteur coupé par le stop-start'
   if (!signals['power.awake']) return 'la voiture dort'
   if (signals['power.terminal'] === 'on') return 'contact mis, moteur coupé'
@@ -48,9 +72,9 @@ class Replaced extends Error {}
 
 /** One button for what a driver does in several gestures, each waiting for the car to have done the one before. */
 export function quickActions(send: Send) {
-  const container = byId('quick')
+  const containers = [byId('quick'), byId('manoeuvres')]
   const status = byId('quickStatus')
-  const buttons = [...container.querySelectorAll<HTMLButtonElement>('button')]
+  const buttons = containers.flatMap(container => [...container.querySelectorAll('button')])
   const button = (name: string) => buttons.find(({ dataset }) => dataset.action === name)!
   let car: Car | null = null
   let run = 0
@@ -183,9 +207,64 @@ export function quickActions(send: Send) {
     input({ 'body.beltDriver': false })
   }
 
+  /** What stood around the car stays where it was. */
   const moveTo = ({ road }: Spot) => {
+    input({ 'parking.scene': 'clear' })
     const [longitude, latitude] = road[0]!
     send({ type: 'headUnit', action: { do: 'moveTo', longitude, latitude, road } })
+  }
+
+  /** Around the car where it stands now, even when the same scene was already there. */
+  const lay = async (scene: 'wall' | 'queue') => {
+    input({ 'parking.scene': 'clear' })
+    await until('Mise en place', ({ surroundings }) => !surroundings.obstacles.length)
+    input({ 'parking.scene': scene })
+    await until('Mise en place', ({ surroundings }) => surroundings.obstacles.length > 0)
+  }
+
+  const getReadyToManoeuvre = async () => {
+    await getReady()
+    await stop()
+    // Ten looks a second: enough to stop in time, but not five times faster.
+    send({ type: 'pace', factor: 1 })
+  }
+
+  const engageReverse = (targetSpeed: number) => {
+    handOver(targetSpeed)
+    input({ 'drive.gear': 'R' })
+  }
+
+  const backToWall = async () => {
+    await getReadyToManoeuvre()
+    await lay('wall')
+    engageReverse(MANOEUVRE_SPEED)
+    await until('Recul vers le mur', now => roomBehind(now) - stoppingDistance(now) <= WALL_GAP)
+    engageReverse(0)
+    await until('Arrêt devant le mur', isStanding)
+  }
+
+  const creep = async () => {
+    await getReadyToManoeuvre()
+    await lay('queue')
+    for (const gap of QUEUE_GAPS) {
+      handOver(MANOEUVRE_SPEED)
+      await until('Bouchon serré, on avance', now => roomAhead(now) - stoppingDistance(now) <= gap)
+      handOver(0)
+      await until('Bouchon serré, on s’arrête', isStanding)
+      if (gap !== QUEUE_GAPS.at(-1)) await pause('Bouchon serré, on attend', 3)
+    }
+  }
+
+  const reverse = async () => {
+    if (isInReverse(car!)) {
+      await stop()
+      handOver(0)
+      return until('Point mort', now => !isInReverse(now))
+    }
+    await getReady()
+    await stop()
+    engageReverse(0)
+    await until('Marche arrière', isInReverse)
   }
 
   const actions: Record<string, Action> = {
@@ -195,6 +274,14 @@ export function quickActions(send: Send) {
     traffic: crawl,
     stop,
     park,
+    camera: () => {
+      moveTo({ road: roads.cameraNear as Spot['road'] })
+      return drive(80)
+    },
+    wall: backToWall,
+    parallel: () => send({ type: 'play', scenario: PARALLEL_PARKING }),
+    queue: creep,
+    reverse,
   }
   /** The weather changes without disturbing the driver. */
   const weather: Record<string, () => void> = {
@@ -223,13 +310,14 @@ export function quickActions(send: Send) {
     element.classList.remove('busy')
   }
 
-  container.addEventListener('click', event => {
-    const element = (event.target as HTMLElement).closest('button')
-    const name = element?.dataset.action
-    if (!element || !name || !car) return
-    if (weather[name]) weather[name]()
-    else void start(element, actions[name]!)
-  })
+  for (const element of buttons) {
+    const name = element.dataset.action!
+    element.addEventListener('click', () => {
+      if (!car) return
+      if (weather[name]) weather[name]()
+      else void start(element, actions[name]!)
+    })
+  }
 
   return {
     /** Parked there, so that the next start is a new trip, or on its way at once. */
@@ -264,6 +352,9 @@ export function quickActions(send: Send) {
       setText(button('engine'), isOn(now) ? 'Couper le moteur' : 'Démarrer le moteur')
       press(button('engine'), isOn(now))
       press(button('traffic'), button('traffic') === busy)
+      press(button('parallel'), now.scenario === PARALLEL_PARKING)
+      setText(button('reverse'), isInReverse(now) ? 'Repasser au point mort' : 'Passer la marche arrière')
+      press(button('reverse'), isInReverse(now))
       press(button('rain'), isRaining(now))
       press(button('night'), isNight(now))
       for (const element of buttons) {

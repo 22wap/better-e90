@@ -74,6 +74,7 @@
           <button type="button" data-action="traffic" title="0 à 15 km/h, sans fin : la voiture et la carte se relaient">Bouchon</button>
           <button type="button" data-action="stop">S’arrêter</button>
           <button type="button" data-action="park">Se garer</button>
+          <button type="button" data-action="camera" title="N 6 vers Paris, à 80 km/h : radar fixe à 800 m, limite 80">Radar devant</button>
           <button type="button" data-action="rain">Pluie</button>
           <button type="button" data-action="night">Nuit</button>
         </div>
@@ -133,6 +134,50 @@
             <button id="restoreAll" type="button" hidden>Tout rétablir</button>
           </div>
           <ul id="cut" class="cut"></ul>
+        </div>
+      </section>
+
+      <section class="panel parking live" aria-labelledby="parkingTitle">
+        <div class="parkingMap">
+          <p>Devant : <output id="nearestFront"></output></p>
+          <svg viewBox="-4.4 -7 8.8 14" role="img" aria-label="La voiture et ce qui l’entoure, vue de dessus">
+            <g id="parkingGround"></g>
+            <g id="parkingCar">
+              <path class="body" d="M-.91 -1.55Q-.88 -2.27 0 -2.27T.91 -1.55V1.75Q.88 2.27 0 2.27T-.91 1.75z" />
+              <path class="glass" d="M-.72 -.85Q0 -1.2 .72 -.85L.6 -.3H-.6zM-.6 1.2H.6L.7 1.65Q0 1.85 -.7 1.65z" />
+            </g>
+          </svg>
+          <p>Derrière : <output id="nearestRear"></output></p>
+        </div>
+        <div class="parkingControls">
+          <h2 id="parkingTitle">Stationnement</h2>
+          <div id="manoeuvres" class="manoeuvres" role="group" aria-label="Manœuvres">
+            <button type="button" data-action="reverse">Passer la marche arrière</button>
+            <button type="button" data-action="wall" title="Entre 3 et 4 km/h, s’arrête seule à 30 cm environ">Reculer vers un mur</button>
+            <button type="button" data-action="queue" title="Trois petits pas vers la voiture de devant">Avancer dans un bouchon serré</button>
+            <button type="button" data-action="parallel" title="Le scénario « Créneau »">Faire un créneau</button>
+          </div>
+          <h3 id="scenesTitle">Autour de la voiture</h3>
+          <div id="scenes" class="grid3" role="group" aria-labelledby="scenesTitle">
+            <button type="button" data-scene="clear">Rien</button>
+            <button type="button" data-scene="wall">Mur derrière</button>
+            <button type="button" data-scene="garage">Garage</button>
+            <button type="button" data-scene="parallel">Place en créneau</button>
+            <button type="button" data-scene="post">Poteau derrière</button>
+            <button type="button" data-scene="queue">Voiture devant</button>
+          </div>
+          <h3 id="fittingsTitle">Capteurs montés</h3>
+          <div id="fittings" class="grid3" role="group" aria-labelledby="fittingsTitle">
+            <button type="button" data-fitted="both">Avant et arrière</button>
+            <button type="button" data-fitted="rear">Arrière seulement</button>
+            <button type="button" data-fitted="none">Aucun</button>
+          </div>
+          <h3 id="camerasTitle">Caméra de recul</h3>
+          <div id="cameras" class="grid3" role="group" aria-labelledby="camerasTitle">
+            <button type="button" data-camera="live">Branchée</button>
+            <button type="button" data-camera="frozen" title="Branchée, mais plus aucune image n’arrive">Image figée</button>
+            <button type="button" data-camera="unplugged">Débranchée</button>
+          </div>
         </div>
       </section>
 

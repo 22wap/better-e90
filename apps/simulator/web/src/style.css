@@ -237,8 +237,8 @@ progress::-moz-progress-bar {
 .bench {
   display: grid;
   grid-template-rows: max-content max-content minmax(220px, 1fr);
-  grid-template-areas: 'stage side' 'quick side' 'dock side';
-  grid-template-columns: minmax(0, 1fr) 380px;
+  grid-template-areas: 'stage stage side' 'quick quick side' 'dock parking side';
+  grid-template-columns: minmax(0, 1fr) clamp(480px, 32vw, 600px) 380px;
   gap: 10px;
   height: calc(100vh - var(--bar));
   padding: 0 10px 10px;
@@ -253,7 +253,7 @@ progress::-moz-progress-bar {
 }
 
 .bench.actualSize {
-  grid-template-areas: 'stage stage' 'quick side' 'dock side';
+  grid-template-areas: 'stage stage stage' 'quick quick side' 'dock parking side';
 }
 
 .stage {
@@ -461,6 +461,98 @@ progress::-moz-progress-bar {
 }
 
 .quickButtons button.busy {
+  border-color: var(--selected);
+  box-shadow: inset 0 -4px 0 var(--selected);
+}
+
+/* Parking */
+
+.parking {
+  flex-direction: row;
+  gap: 12px;
+  grid-area: parking;
+  padding: 8px 10px;
+}
+
+.parkingMap {
+  display: flex;
+  flex: 0 1 180px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.parkingMap p {
+  white-space: nowrap;
+}
+
+.parkingMap svg {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--raised);
+}
+
+#parkingCar .body {
+  fill: var(--selected);
+}
+
+#parkingCar .glass {
+  fill: var(--well);
+}
+
+#parkingGround .wall {
+  fill: var(--ink);
+}
+
+#parkingGround .car {
+  fill: #9aa1a7;
+}
+
+#parkingGround .post {
+  stroke: var(--ink);
+  stroke-width: 0.25;
+}
+
+#parkingGround .kerb {
+  fill: var(--muted);
+}
+
+.parkingControls {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden auto;
+}
+
+.parkingControls h2 {
+  font-size: 14px;
+}
+
+.parkingControls h3 {
+  margin-top: 5px;
+}
+
+.manoeuvres {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 6px;
+}
+
+.manoeuvres button {
+  height: 36px;
+  padding: 0 4px;
+  line-height: 1.2;
+  white-space: normal;
+  font-weight: 600;
+}
+
+.manoeuvres button.busy {
   border-color: var(--selected);
   box-shadow: inset 0 -4px 0 var(--selected);
 }
@@ -1077,6 +1169,30 @@ progress::-moz-progress-bar {
   padding: 6px 0;
 }
 
+/* A wide window without the height for it: the parking corner lies down. */
+@media (min-width: 1641px) and (max-height: 1060px) {
+  .bench {
+    grid-template-columns: minmax(0, 1fr) 690px 380px;
+  }
+
+  .parkingControls {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-content: start;
+    gap: 5px 8px;
+  }
+
+  .parkingControls h2,
+  .manoeuvres {
+    grid-column: 1 / -1;
+  }
+
+  .parkingControls h3 {
+    margin: 0;
+    line-height: 24px;
+  }
+}
+
 @media (max-width: 1640px) {
   .quickButtons button {
     padding: 0 8px;
@@ -1090,13 +1206,33 @@ progress::-moz-progress-bar {
   .quickButtons [data-action='engine'] {
     min-width: 146px;
   }
+
+  .parkingMap {
+    flex-basis: 108px;
+  }
 }
 
 /* The row wraps from here on: a button alone on its line would fill it. */
-@media (max-width: 1400px) {
+@media (max-width: 1510px) {
   .quickButtons button,
   .speeds {
     flex-grow: 0;
+  }
+}
+
+/* Too narrow for the table and the parking corner side by side. */
+@media (max-width: 1400px) {
+  .bench {
+    grid-template-rows: max-content max-content max-content 320px;
+    grid-template-areas: 'stage side' 'quick side' 'parking side' 'dock side';
+    grid-template-columns: minmax(0, 1fr) 380px;
+    height: auto;
+  }
+
+  /* As tall as the rest: a long journal must not stretch it. */
+  .side {
+    height: 0;
+    min-height: 100%;
   }
 }
 
@@ -1104,13 +1240,14 @@ progress::-moz-progress-bar {
 @media (max-width: 1240px) {
   .bench {
     grid-template-rows: none;
-    grid-template-areas: 'stage' 'quick' 'side' 'dock';
+    grid-template-areas: 'stage' 'quick' 'parking' 'side' 'dock';
     grid-template-columns: minmax(0, 1fr);
-    height: auto;
   }
 
   .side {
     flex-direction: row;
+    height: auto;
+    min-height: 0;
   }
 
   .handy {

@@ -3,8 +3,8 @@ import { byId, press, setText } from './dom'
 const WIDTH = 1920
 const HEIGHT = 720
 const RETRY_MS = 2000
-/** Height kept for the table below the screen, unless the screen would become unreadable. */
-const BENCH_HEIGHT = 240
+/** Height kept for the table and the parking corner below the screen, unless the screen would become unreadable. */
+const BENCH_HEIGHT = 280
 const MIN_SCALE = 0.4
 
 const sidePadding = (element: HTMLElement) => {

@@ -30,8 +30,8 @@ export type HeadUnitAction =
   /** From the head unit's own app, not from the screen. */
   | { do: 'projection'; open: boolean }
   | { do: 'satellites'; visible: boolean }
-  /** The reversing camera. */
-  | { do: 'camera'; plugged: boolean }
+  /** The reversing camera. `frozen`: still connected, but its picture does not come any more. */
+  | { do: 'camera'; plugged: boolean; frozen?: boolean }
   /** `road`: driven from there on, starting at that very place. */
   | { do: 'moveTo'; longitude: number; latitude: number; road?: [number, number][] }
 
@@ -53,7 +53,7 @@ export type SimulatorMessage =
       screens: number
       /** Around the car, seen from above. */
       surroundings: { pose: Pose; obstacles: readonly Obstacle[] }
-      headUnit: DeviceState & { satellites: boolean; followingRoute: boolean }
+      headUnit: DeviceState & { satellites: boolean; followingRoute: boolean; cameraFrozen: boolean }
     }
   | { type: 'command'; from: 'screen' | 'panel'; to: 'car' | 'headUnit'; name: string; args: unknown; result: CommandResult }
   | { type: 'error'; message: string }

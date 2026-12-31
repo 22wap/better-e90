@@ -26,7 +26,7 @@ export class HeadUnit {
   private readonly projection = new Projector()
   private readonly wifi = new WifiAdapter()
   private readonly display = new Screen()
-  private readonly camera = new Camera()
+  readonly camera = new Camera()
   private carAwake = false
 
   private readonly handlers: Handlers = {
@@ -121,7 +121,7 @@ export class HeadUnit {
       case 'satellites':
         return this.position.setSatellites(action.visible)
       case 'camera':
-        return this.camera.plug(action.plugged)
+        return this.camera.plug(action.plugged, action.frozen)
       case 'moveTo':
         return this.position.moveTo([action.longitude, action.latitude], action.road)
     }
