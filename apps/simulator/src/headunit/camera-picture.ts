@@ -359,22 +359,11 @@ export class CameraPicture {
     const [top, bottom] = this.outline(seen)
     if (top >= bottom) return
 
-    const [o, a] = [seen[0]!, seen[1]!]
-    const b = seen[2]!
-    const [ax, ay, az] = [a.right - o.right, a.down - o.down, a.out - o.out]
-    const [bx, by, bz] = [b.right - o.right, b.down - o.down, b.out - o.out]
-    let nx = ay * bz - az * by
-    let ny = az * bx - ax * bz
-    let nz = ax * by - ay * bx
-    const size = Math.hypot(nx, ny, nz)
-    let plane = (nx * o.right + ny * o.down + nz * o.out) / size
+    const o = seen[0]!
+    const facing = planeOf(o, seen[1]!, seen[2]!)
     // Seen exactly by its edge.
-    if (Math.abs(plane) < 1e-6) return
-    const flip = plane > 0 ? 1 / size : -1 / size
-    nx *= flip
-    ny *= flip
-    nz *= flip
-    plane = Math.abs(plane)
+    if (!facing) return
+    const [nx, ny, nz, plane] = facing as unknown as [number, number, number, number]
 
     // It faces the lens: its own direction is the opposite of what is needed to have a positive distance.
     const upward = ny * COS + nz * SIN
@@ -485,6 +474,24 @@ export class CameraPicture {
       }
     }
   }
+}
+
+/**
+ * The flat surface through three points: its direction, away from the lens, then its distance. null when it goes through the lens.
+ * In a Float64Array on purpose: with the car dead straight these are whole numbers, on which Bun 1.3.14 ends up compiling `drawFace`
+ * into NaN, and the walls turn black.
+ */
+function planeOf(o: Seen, a: Seen, b: Seen) {
+  const [ax, ay, az] = [a.right - o.right, a.down - o.down, a.out - o.out]
+  const [bx, by, bz] = [b.right - o.right, b.down - o.down, b.out - o.out]
+  const x = ay * bz - az * by
+  const y = az * bx - ax * bz
+  const z = ax * by - ay * bx
+  const size = Math.hypot(x, y, z)
+  const distance = (x * o.right + y * o.down + z * o.out) / size
+  if (Math.abs(distance) < 1e-6) return null
+  const flip = distance > 0 ? 1 / size : -1 / size
+  return Float64Array.of(x * flip, y * flip, z * flip, Math.abs(distance))
 }
 
 /** A number between 0 and 1 for each whole one, without any order. */
